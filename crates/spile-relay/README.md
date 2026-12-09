@@ -1,0 +1,43 @@
+# spile-relay
+
+The relay: the machine side of a confined program's network ([ADR 0002](../../docs/adr/0002-the-relay-moves-in.md)). It carries the program's requests by the rules of [`spile`](../spile/README.md), and depends on it, `tempfile`, and for HTTPS `rustls` on `aws-lc-rs`, `rcgen`, `webpki-roots` and `time`. Unix only: on Windows the crate is empty.
+
+## Interface
+
+| Item | Is |
+|---|---|
+| `Relays::new(folder, placeholder_prefix)` | Opens relays, each on a Unix socket in a folder of its own under `folder`, replacing placeholders written with the prefix |
+| `.resolve_with(f)` | Looks names up with `f`, still refusing an address that is not public |
+| `.check_upstreams_with(pem)` | Checks HTTPS hosts against these roots instead of the Mozilla roots |
+| `.resolve_locally_with(f)` | Does not check the address, for a stand-in in a test. Only with the `test-stand-ins` feature, which no product enables |
+| `open(&Rules)` | A `Relay`, or the system's error when it cannot listen |
+| `Relay::address`, `decisions`, `trust_anchor`, `close` | Its socket; the decisions so far; the run's authority in PEM when a host is inspected; stop, wait for the requests in progress, and give every decision. Dropping it closes it |
+
+## What it does
+
+| The request | The relay |
+|---|---|
+| for a host the rules allow, plain HTTP | replaces a bound secret's placeholder in `Authorization`, forwards to port 80 with `Connection: close`, and sends the answer back. Another port is `403` |
+| for a host not allowed | `403` with `egress_denied` and the policy line, and does not connect |
+| not HTTP/1.x, or no single `Host` | `400`, and no decision |
+| a name that resolves to a private address | `403` with `"policy_line":null`, and does not connect |
+| an allowed host that cannot be reached | `502` with `upstream_unreachable` |
+| `CONNECT host:443`, allowed, no secret bound | a tunnel: bytes copied both ways, unread |
+| `CONNECT` to another port, or not allowed | `403` |
+| `CONNECT host:443` with a secret bound | inspected: TLS with the program under the run's authority (ECDSA P-256, in memory, a day), the server name checked, one request read, the placeholder replaced, sent on over TLS with the host's certificate checked |
+| `GET https://host/path` | sent over TLS on 443, the placeholder replaced for a bound host |
+| an HTTPS host whose certificate does not check | `502` with `upstream_certificate`, and nothing sent |
+| an HTTPS body not given by `Content-Length` | `411` with `length_required` |
+
+TLS offers the post-quantum hybrid X25519MLKEM768 first, on both sides.
+
+## Limits
+
+- One request for each connection. A connection idle for 30 seconds ends.
+- A head over 64 KiB is `400`. A body is forwarded as it comes.
+- A tunnel to a host with no secret is not read: the decision records the connection, not its requests.
+- The socket path must be under 100 bytes (macOS allows 104).
+
+## Tests
+
+`tests/relay.rs`, `tests/hosts.rs` and `tests/inspect.rs` check requests, substitution, refusals, private addresses, tunnels and inspection against stand-ins on this machine, including the negotiated X25519MLKEM768, and that no decision holds a secret or a header value. `tests/generated.rs` sends 500 generated heads: each gets `400` or `403`, and no host is looked up.
