@@ -2,7 +2,7 @@
 
 Egress relay. The one way a confined program reaches the network: only the hosts a policy allows, secrets put in where the program holds a placeholder, and a record of each crossing that never holds a secret.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: not started.
+Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubating.
 
 ## Decisions
 
