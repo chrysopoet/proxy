@@ -1,12 +1,42 @@
 # spile
 
-Egress relay. The one way a confined program reaches the network: only the hosts a policy allows, secrets put in where the program holds a placeholder, and a record of each crossing that never holds a secret.
+spile is an egress relay for a confined program. It lets the program reach only the hosts a policy allows, puts secrets into its requests where the program holds only placeholders, and keeps a record of each crossing that never holds a secret.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubating. Built so far: the network rules and the relay ([ADR 0002](docs/adr/0002-the-relay-moves-in.md)); the command is step 3.
+Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubating (the interface may still change). Built so far: the network rules and the relay. The command is not built yet.
 
-## Golden path
+## Why spile
 
-Ask the rules, and read the line that would allow a refused host:
+- **Denies by default.** A host is reached only when a rule allows it, and any other host is refused and never contacted.
+- **Keeps secrets out of the program.** The program holds placeholders, and a secret's value is sent only to the hosts it is bound to.
+- **Keeps secrets out of the record.** Each crossing is recorded in order, and no record holds a secret value or a header value.
+- **Names the line that would allow a refused host.** A refusal is answered with the policy's hosts line that would allow it.
+- **Usable as a library.** Other programs use its rules and its relay directly, with no command in between.
+
+### How it works
+
+The caller gives the rules: the hosts a program may reach, and the secrets, each bound to the hosts it may be sent to, with their values in memory. The rules have no system calls and depend on nothing, and each request is decided by them alone ([rules](crates/spile/README.md)). Plain HTTP goes to port 80 and tunnels to port 443. A refused request is answered at once and not connected.
+
+The relay is the machine side. It listens on a Unix socket, carries the program's requests, and for an inspected HTTPS request presents a certificate authority made for that run. It offers the post-quantum hybrid key exchange X25519MLKEM768 first. Each decision is kept in order, and holds no secret value and no header value ([relay](crates/spile-relay/README.md)).
+
+## Quick start
+
+### Install
+
+You need:
+
+- Rust 1.89 or later.
+- `cmake`, which the TLS library uses to build its C code.
+- Unix for the relay. On Windows the relay crate is empty, and the rules build.
+
+macOS is the system verified in behaviour.
+
+```sh
+git clone https://github.com/chrysopoet/spile
+cd spile
+cargo build --workspace
+```
+
+### Use
 
 ```rust
 use spile::{Host, HostRule, Rules};
@@ -24,26 +54,39 @@ assert_eq!(
 );
 ```
 
-It is the core crate's doc test, so `cargo test` runs it.
-
-## Parts
-
-| Crate | Is |
-|---|---|
-| [`spile`](crates/spile/README.md) | The core: hosts, patterns, secrets, placeholders, decisions and refusals |
-| [`spile-relay`](crates/spile-relay/README.md) | The relay on Unix: HTTP, tunnels and HTTPS inspection by the rules |
-| [`spile-consumer`](crates/spile-consumer/README.md) | Tests that use the library crates as another product would |
-
-## Decisions
-
-The design is recorded in [`docs/adr/`](docs/adr/). Start with [ADR 0001](docs/adr/0001-spile-product.md).
-
-## Build and test
+From the folder that holds the clone, make a program that asks the rules about two hosts:
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo new --quiet check-spile && cd check-spile
+cargo add --quiet --path ../spile/crates/spile
+cat > src/main.rs <<'EOF'
+use spile::{Host, HostRule, Rules};
+
+fn main() -> Result<(), spile::Error> {
+    let rules = Rules::new(vec![HostRule::new("*.github.com")?], vec![], vec![])?;
+
+    let api = Host::new("api.github.com")?;
+    println!("allowed by: {}", rules.allowing(&api).unwrap_or_default());
+
+    let crates = Host::new("crates.io")?;
+    println!("crates.io allowed: {}", rules.decide(&crates, 80, "/api/v1").allowed);
+    println!("{}", rules.denied_body(&crates));
+    Ok(())
+}
+EOF
+cargo run --quiet
 ```
 
-`aws-lc-sys`, under `rustls`, builds C with `cmake`. The relay is Unix only.
+```text
+allowed by: *.github.com
+crates.io allowed: false
+{"code":"egress_denied","host":"crates.io","policy_line":"hosts = [\"*.github.com\", \"crates.io\"]"}
+```
+
+## Explore further
+
+- **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built yet; it is step 3 of the plan in [ADR 0001](docs/adr/0001-spile-product.md).
+- **Decisions:** [`docs/adr/`](docs/adr/), starting with [ADR 0001](docs/adr/0001-spile-product.md).
+- **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
+
+## License
