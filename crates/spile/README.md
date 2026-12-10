@@ -20,7 +20,7 @@ The core: the network rules of a confined program ([ADR 0002](../../docs/adr/000
 | `Tunnel`, `TUNNEL_PORT`, `PLAIN_PORT` | `Open`, `NotAllowed`, `PortRefused`, `NeedsInspection`; 443 and 80 |
 | `Error` | `BadHost`, `BadSecretName`, `SecretEmpty`, `BindingOutsideHosts`, `SecretMissing` |
 
-The example is the golden path in the [main README](../../README.md).
+The example is the Rust example in the [main README](../../README.md).
 
 ## Tests
 
