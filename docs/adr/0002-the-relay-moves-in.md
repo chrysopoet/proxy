@@ -1,13 +1,13 @@
 ---
 number: 0002
-title: "Step 1: the network rules and the relay move in unchanged"
+title: "Step 1: network rules and relay move unchanged"
 type: piece
 status: Approved
 date: 2026-12-09
 amends: []
 needs: [0001]
 ---
-# ADR 0002: Step 1: the network rules and the relay move in unchanged
+# ADR 0002: Step 1: network rules and relay move unchanged
 
 Approved by the owner on 2026-12-09.
 
@@ -129,7 +129,3 @@ The owner chose three points on 2026-12-09:
 - **Copy the rules into spile, and let the other product keep its own.** A smaller change there, but two host matchers until step 2. Rejected by the owner.
 - **Move the port and socket links too.** Another sandbox could take them from spile, but spile would carry a sandbox's crossing that has no use alone. Rejected by the owner.
 - **A fixed placeholder form of spile's.** Simpler, but the other product's guests would see a new form. Rejected by the owner.
-
-## Open questions
-
-None for this step.
