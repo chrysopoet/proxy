@@ -1,13 +1,13 @@
 ---
 number: 0001
-title: "spile: the egress relay as a product of its own"
+title: "spile: the egress relay as its own product"
 type: decision
 status: Approved
 date: 2026-12-09
 amends: []
 needs: []
 ---
-# ADR 0001: spile: the egress relay as a product of its own
+# ADR 0001: spile: the egress relay as its own product
 
 Approved by the owner on 2026-12-09.
 
@@ -126,8 +126,3 @@ Another product depends on spile through a path dependency while they are develo
 - **Adopt a general proxy (Squid, mitmproxy).** Mature, but no placeholders bound to hosts and no refusal that names a line; each would be built on top, in another language. Rejected.
 - **spile keeps the secrets in the system's keychain.** It would own data on the machine and a keychain adapter for each system, which the caller already has. Rejected: the caller gives the values.
 - **A library alone, with no command.** A person who runs an agent on the host needs to start it, so it ships one. Rejected.
-
-## Open questions
-
-- **Whether the host port and socket links move with the relay.** They are carried by the same code today, but which port a program may reach is the caller's grant. The owner decides at step 1.
-- **Whether the command reads secrets from the system's keychain** as well as from the environment. Decided when a person needs it.
