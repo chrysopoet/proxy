@@ -1,18 +1,10 @@
-+++
-id = "ntq9"
-title = "Step 1: network rules and relay move unchanged"
-date = 2026-12-09
-needs = ["d4ka"]
-amends = []
-supersedes = []
-+++
 # ADR ntq9: Step 1: network rules and relay move unchanged
 
 Approved by the owner on 2026-12-09, as ADR 0002 under the earlier numbering. Its approval is recorded again in the new layout by the owner's command.
 
 ## Context
 
-[ADR d4ka](../1-product/d4ka-spile-the-egress-relay-as-its-own-product.md) makes the move its first step. Another product's relay moves here unchanged, with its tests. That product then switches to spile and deletes its copy, in one change across both repositories.
+[ADR d4ka](2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md) makes the move its first step. Another product's relay moves here unchanged, with its tests. That product then switches to spile and deletes its copy, in one change across both repositories.
 
 What moves, read from that product's code on 2026-12-09:
 

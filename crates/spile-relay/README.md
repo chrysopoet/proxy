@@ -1,6 +1,6 @@
 # spile-relay
 
-The relay: the machine side of a confined program's network ([ADR ntq9](../../docs/adr/2-design/ntq9-step-1-network-rules-and-relay-move-unchanged.md)). It carries the program's requests by the rules of [`spile`](../spile/README.md), and depends on it, `tempfile`, and for HTTPS `rustls` on `aws-lc-rs`, `rcgen`, `webpki-roots` and `time`. Unix only: on Windows the crate is empty.
+The relay: the machine side of a confined program's network ([ADR ntq9](../../docs/adr/2026-12-09-144234-ntq9-step-1-network-rules-and-relay-move-unchanged.md)). It carries the program's requests by the rules of [`spile`](../spile/README.md), and depends on it, `tempfile`, and for HTTPS `rustls` on `aws-lc-rs`, `rcgen`, `webpki-roots` and `time`. Unix only: on Windows the crate is empty.
 
 ## Interface
 

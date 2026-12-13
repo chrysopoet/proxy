@@ -1,11 +1,3 @@
-+++
-id = "d4ka"
-title = "spile: the egress relay as its own product"
-date = 2026-12-09
-needs = []
-amends = []
-supersedes = []
-+++
 # ADR d4ka: spile: the egress relay as its own product
 
 Approved by the owner on 2026-12-09, as ADR 0001 under the earlier numbering. Its approval is recorded again in the new layout by the owner's command.

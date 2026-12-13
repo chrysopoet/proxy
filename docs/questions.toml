@@ -2,7 +2,7 @@
 
 [[question]]
 id = "Q1"
-concerns = "ntq9"
+adr = "ntq9"
 state = "answered"
 answered = 2026-12-09
 text = '''
@@ -11,7 +11,7 @@ text = '''
 
 [[question]]
 id = "Q2"
-concerns = "d4ka"
+adr = "d4ka"
 state = "open"
 text = '''
 **Whether the command reads secrets from the system's keychain** as well as from the environment. Decided when a person needs it. (From ADR d4ka.)
