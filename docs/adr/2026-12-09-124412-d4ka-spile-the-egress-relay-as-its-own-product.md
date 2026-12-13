@@ -1,14 +1,4 @@
-+++
-id = "d4ka"
-title = "spile: the egress relay as its own product"
-date = 2026-12-09
-needs = []
-amends = []
-supersedes = []
-+++
 # ADR d4ka: spile: the egress relay as its own product
-
-Approved by the owner on 2026-12-09, as ADR 0001 under the earlier numbering. Its approval is recorded again in the new layout by the owner's command.
 
 ## Context
 
@@ -83,6 +73,19 @@ Each step is an ADR first, with its criteria.
 | 4, the record as a stream | A caller reads crossings as they happen, so a long session can be watched | A test reads crossings before the relay closes |
 | 5, the comparison | The same task through spile and through each alternative that can run alone | Recorded with ledgerbook: refusals, what each leaks of a secret, the time a request adds |
 
+### Step 1: the move, and what each crate holds
+
+The first step moves ampoule's relay here unchanged, with its tests, and ampoule then switches to spile and deletes its copy, in one change across both repositories. The owner chose three points: the network rules are spile's core, which ampoule takes and uses as its own types; the links to a granted host port and host socket stay with ampoule, because a sandbox decides those crossings and a program on the host has no use for them; and the caller gives the placeholder's prefix.
+
+- **The core `spile` holds the network rules, unchanged:** `Host` and `HostRule` (a name, a `*.name` suffix, or `*`), `is_public`, `Secret` and `SecretBinding`, `Decision`, `Rules` (which entry allows a host, the decision on a request, the verdict on a tunnel, the refusal bodies, the policy line that would allow a host, the replacement of a placeholder in the `Authorization` header), and `Tunnel` with the two ports. It depends on nothing and builds on every system.
+- **The placeholder's prefix is the caller's.** A placeholder is the prefix, then the secret's name, written by `placeholder(prefix, name)`; `Rules::substitute` takes the prefix. spile names no caller; its own form is decided with its command at step 3.
+- **Errors have constant identities:** `BadHost`, `BadSecretName`, `SecretEmpty`, `BindingOutsideHosts` and `SecretMissing`. A caller maps them to codes of its own.
+- **The adapter `spile-relay` holds the relay, unchanged,** behind an interface of spile's own: `Relays::new(folder, placeholder_prefix)` and `open(&Rules)`, which gives a `Relay` with `address`, `decisions`, `trust_anchor` and `close` (which gives the decisions back; dropping it closes it). It is Unix only; on Windows the crate is empty. It keeps the same dependencies, versions and features as the code that moves, so ampoule keeps one version of each. A test-only constructor sits behind the `test-stand-ins` feature, which no product enables.
+- **`spile-consumer` has no code:** its tests use the library crates alone, building rules, reading a decision, and opening a relay to read a refusal. **`spile-testkit` waits for step 3,** when there is a second listener to hold to its contract; the moved tests keep their stand-in servers.
+- **Every library crate** has `#![warn(missing_docs)]` and a README. The core's documentation starts with what spile is for, and its golden path is a doc test, shown the same in the main README and kept equal by a test.
+- **A dependency test** in the consumer crate: the core depends on nothing, the relay on the core only, the consumer has no normal dependencies, and only the relay takes the TLS crates.
+- **The move is shown first in ampoule,** whose relay tests run unchanged against spile through its adapter; then they move here with only their imports and the relay's constructor changed. Security tests show that a secret never reaches a host it is not bound to, that a host not allowed is never connected to, that a private address is refused, and that no decision holds a secret value or a header value. Generated tests check host names and entries, and request heads, without a panic.
+
 ### The advantage claimed, and how it is judged
 
 - **The claim to test:** the one relay that another sandbox, or a program on the host, can take as a component, with placeholders bound to hosts, a refusal that names the line to add, and a record with no secret in it.
@@ -111,11 +114,12 @@ Another product depends on spile through a path dependency while they are develo
 
 **Positive**
 - Any confined program, in ampoule or not, can reach the network through one relay with placeholders and a record.
-- Network access is decided in one place.
+- Network access is decided in one place, and the relay and the rules it enforces have one home.
 - The relay has its own stage and can be public before the sandbox.
 
 **Negative**
 - One more repository to keep, and ampoule must amend six of its ADRs.
+- ampoule's core takes spile's core as a dependency, so a change to a rule type is a change in both. No testkit until step 3.
 - Alone, on the host, spile does not stop a program that ignores the proxy; that has to be said wherever it is offered.
 - The network section's format is spile's, so a change to it is a change in every caller's policy.
 
@@ -124,4 +128,7 @@ Another product depends on spile through a path dependency while they are develo
 - **Keep it in ampoule.** No new repository, but no program outside ampoule can use it, and the host matching stays in two places. Rejected.
 - **Adopt a general proxy (Squid, mitmproxy).** Mature, but no placeholders bound to hosts and no refusal that names a line; each would be built on top, in another language. Rejected.
 - **spile keeps the secrets in the system's keychain.** It would own data on the machine and a keychain adapter for each system, which the caller already has. Rejected: the caller gives the values.
+- **Copy the rules into spile, and let ampoule keep its own.** A smaller change in ampoule, but two host matchers until step 2. Rejected.
+- **Move the port and socket links too.** Another sandbox could take them from spile, but spile would carry a sandbox's crossing that has no use alone. Rejected.
+- **A fixed placeholder form of spile's.** Simpler, but ampoule's guests would see a new form. Rejected.
 - **A library alone, with no command.** A person who runs an agent on the host needs to start it, so it ships one. Rejected.

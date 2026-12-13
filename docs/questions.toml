@@ -1,17 +1,18 @@
-# Questions, open and answered. An answered entry has a date and says where the answer is recorded.
+# Questions, open and answered. Each is about one ADR (`adr`) or one plan item (`item`). An answered
+# entry has a date and says where the answer is recorded (`answer_in`).
 
 [[question]]
 id = "Q1"
-concerns = "ntq9"
+adr = "d4ka"
 state = "answered"
 answered = 2026-12-09
 text = '''
-**Whether the host port and socket links move with the relay.** They are carried by the same code today, but which port a program may reach is the caller's grant. Answered on 2026-12-09: they stay with the product that grants them. Recorded in ADR ntq9. (From ADR ntq9.)
+**Whether the host port and socket links move with the relay.** They are carried by the same code today, but which port a program may reach is the caller's grant. Answered on 2026-12-09: they stay with the product that grants them. Recorded in ADR d4ka. (From ADR d4ka.)
 '''
 
 [[question]]
 id = "Q2"
-concerns = "d4ka"
+adr = "d4ka"
 state = "open"
 text = '''
 **Whether the command reads secrets from the system's keychain** as well as from the environment. Decided when a person needs it. (From ADR d4ka.)

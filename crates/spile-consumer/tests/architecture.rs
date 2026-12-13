@@ -8,7 +8,7 @@ use std::path::PathBuf;
 /// The spile crates each crate may depend on in its normal `[dependencies]` sections.
 fn allowed(crate_name: &str) -> &'static [&'static str] {
     match crate_name {
-        // ADR ntq9: the core depends on nothing.
+        // ADR d4ka: the core depends on nothing.
         "spile" => &[],
         "spile-relay" => &["spile"],
         "spile-consumer" => &[],
