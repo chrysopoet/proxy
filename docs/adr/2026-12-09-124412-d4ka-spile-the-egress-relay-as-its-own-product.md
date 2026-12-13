@@ -51,12 +51,12 @@ Read on 2026-12-09 from each project's documentation, not run here.
 
 ### Crates
 
-Named under organisation ADR 0001, each created when its piece starts.
+Named under organisation ADR kftc, each created when its piece starts.
 
 | Crate | Is |
 |---|---|
 | `spile` | The core: the network section and its parser, host matching, placeholders, the decision, the record, the errors. Depends on nothing |
-| `spile-relay` | The adapter on the machine: the listener, HTTP, `CONNECT`, the run's certificate authority and TLS on `aws-lc-rs`, as organisation ADR 0002 requires |
+| `spile-relay` | The adapter on the machine: the listener, HTTP, `CONNECT`, the run's certificate authority and TLS on `aws-lc-rs`, as organisation ADR gmyg requires |
 | `spile-testkit` | A fake upstream that fails on demand (refuses, hangs, returns a bad certificate), and the contract of the relay |
 | `spile-cli` | The command, an adapter that holds no logic another caller would need |
 | `spile-consumer` | No code: tests that use only the library crates, as another product would |
