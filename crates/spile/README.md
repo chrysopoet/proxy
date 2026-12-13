@@ -1,6 +1,6 @@
 # spile
 
-The core: the network rules of a confined program ([ADR ntq9](../../docs/adr/2026-12-09-144234-ntq9-step-1-network-rules-and-relay-move-unchanged.md)). Pure, with no system, and depends on nothing.
+The core: the network rules of a confined program ([ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md)). Pure, with no system, and depends on nothing.
 
 ## Interface
 
