@@ -1,0 +1,54 @@
+commit = "112fe4e93d585564f8826dc3e268a5b3c2fab489"
+date = 2026-12-14
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_full_section_is_read_in_order_and_means_what_it_says"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_host_entry_is_a_name_a_suffix_pattern_or_any_host_and_nothing_else"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_secret_is_bound_to_names_only"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_secret_bound_to_a_host_that_is_not_allowed_is_refused"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_bad_secret_name_is_refused"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::a_value_of_the_wrong_shape_is_a_syntax_error_that_says_where"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::take_removes_the_sections_keys_even_when_it_refuses_them"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/properties.rs::the_schema_and_the_parser_accept_and_refuse_the_same_sections"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/properties.rs::take_answers_as_parse_does_for_the_sections_keys"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/properties.rs::a_changed_section_never_panics_the_parser"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-consumer/tests/section.rs::a_product_passes_the_section_on_and_keeps_its_own_keys"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-consumer/tests/architecture.rs::only_the_toml_format_takes_the_toml_and_serde_crates"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile/src/section.rs::names_are_checked_before_hosts"
+verdict = "pass"
