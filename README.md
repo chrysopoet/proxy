@@ -85,7 +85,7 @@ crates.io allowed: false
 
 ## Explore further
 
-- **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built yet; it is step 3 of the plan in [ADR d4ka](docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md).
+- **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built; it is the item `command` of [docs/plan.toml](docs/plan.toml).
 - **Decisions:** [`docs/adr/`](docs/adr/), starting with [ADR d4ka](docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md).
 - **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
 
