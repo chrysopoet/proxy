@@ -26,7 +26,7 @@ horizon = "next"
 title = "One home for the network section: its format and parser are spile's alone"
 adr = ["d4ka"]
 design = '''
-A caller passes the policy's network section to spile unchanged and keeps no parser or host matcher of its own. Host matching is spile's already; the parser of the section is still the caller's. Done when the caller has none, and its tests of refusals pass.
+A caller passes the policy's network section to spile unchanged and keeps no parser or host matcher of its own. Host matching is spile's already; the parser of the section is still the caller's. Done when the caller has none, and its tests of refusals pass. Root item `spile-network-decision` waits for this.
 '''
 
 [[item]]
