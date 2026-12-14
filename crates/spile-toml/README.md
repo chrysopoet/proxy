@@ -27,4 +27,4 @@ The checks run in this order: the shape of both keys, the host entries, each sec
 
 ## Tests
 
-`tests/section.rs`: what is accepted, each refusal by its identity, and what `take` leaves. `tests/properties.rs`, with a fixed seed: the schema and the parser accept and refuse the same 4,096 generated sections, `take` answers as `parse` does, and 40,000 changed and random texts never panic the parser.
+`tests/snapshot.rs`: the schema matches `tests/snapshots/schema.json`, so a change to it shows in review. `tests/section.rs`: what is accepted, each refusal by its identity, and what `take` leaves. `tests/properties.rs`, with a fixed seed: the schema and the parser accept and refuse the same 4,096 generated sections, `take` answers as `parse` does, and 40,000 changed and random texts never panic the parser.
