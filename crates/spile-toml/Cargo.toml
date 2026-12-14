@@ -1,0 +1,20 @@
+[package]
+name = "spile-toml"
+description = "spile's network section in TOML: taken from the caller's parsed policy, or read from a file of its own, checked into the core's NetworkSection, and described by its JSON Schema."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+spile = { path = "../spile" }
+serde = { version = "1", features = ["derive"] }
+# The major version is part of the interface: `take` reads the caller's `toml::Table`, so a caller
+# uses this major too.
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+serde_json = "1"
+
+[dev-dependencies]
+toml = { version = "0.8", default-features = false, features = ["parse", "display"] }
+jsonschema = { version = "0.64", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }

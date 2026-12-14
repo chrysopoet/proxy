@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/spile",
     "crates/spile-relay",
+    "crates/spile-toml",
     "crates/spile-consumer",
 ]
 

@@ -1,5 +1,6 @@
 //! The dependency rule of the architecture principles, read from each crate's manifest: the core
-//! depends on nothing, the relay on the core only, and the consumer on nothing.
+//! depends on nothing, the relay and the TOML format each on the core only, and the consumer on
+//! nothing.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -11,6 +12,8 @@ fn allowed(crate_name: &str) -> &'static [&'static str] {
         // ADR d4ka: the core depends on nothing.
         "spile" => &[],
         "spile-relay" => &["spile"],
+        // ADR 8w8w: the format of the network section is an adapter of the core.
+        "spile-toml" => &["spile"],
         "spile-consumer" => &[],
         other => panic!("crate '{other}' has no dependency rule; add one with its ADR"),
     }
@@ -69,7 +72,7 @@ fn every_crate_depends_only_on_its_allowed_crates() {
             "{name} depends on crates its rule does not allow"
         );
     }
-    assert_eq!(crates.len(), 3, "every crate in crates/ must have a rule");
+    assert_eq!(crates.len(), 4, "every crate in crates/ must have a rule");
 }
 
 #[test]
@@ -98,6 +101,20 @@ fn only_the_relay_takes_the_tls_crates() {
 }
 
 #[test]
+fn only_the_toml_format_takes_the_toml_and_serde_crates() {
+    for (name, manifest) in manifests() {
+        let dependencies = normal_dependencies(&manifest);
+        for format in ["toml", "serde", "serde_json"] {
+            assert_eq!(
+                dependencies.contains(format),
+                name == "spile-toml",
+                "{name} {format}"
+            );
+        }
+    }
+}
+
+#[test]
 fn no_crate_has_unsafe_code() {
     for (name, _) in manifests() {
         let Ok(sources) = fs::read_dir(crates_dir().join(&name).join("src")) else {
@@ -120,7 +137,7 @@ fn no_crate_has_unsafe_code() {
 /// errors turns into a failure.
 #[test]
 fn every_library_crate_warns_on_missing_docs() {
-    for name in ["spile", "spile-relay"] {
+    for name in ["spile", "spile-relay", "spile-toml"] {
         let lib = fs::read_to_string(crates_dir().join(name).join("src/lib.rs")).unwrap();
         assert!(lib.contains("#![warn(missing_docs)]"), "{name}");
     }

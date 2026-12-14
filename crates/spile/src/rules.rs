@@ -185,6 +185,15 @@ pub fn placeholder(prefix: &str, name: &str) -> String {
     format!("{prefix}{name}")
 }
 
+/// Checks a secret's name: letters, digits and `_`, at least one.
+pub(crate) fn check_secret_name(name: &str) -> Result<(), Error> {
+    if !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        Ok(())
+    } else {
+        Err(Error::BadSecretName(name.to_string()))
+    }
+}
+
 /// A secret: a name the policy uses, and its real value. Its `Debug` never shows the value.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret {
@@ -196,11 +205,7 @@ impl Secret {
     /// Makes a secret. The name is letters, digits and `_`; the value is not empty.
     pub fn new(name: &str, value: impl Into<Vec<u8>>) -> Result<Secret, Error> {
         let value = value.into();
-        let valid_name =
-            !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-        if !valid_name {
-            return Err(Error::BadSecretName(name.to_string()));
-        }
+        check_secret_name(name)?;
         if value.is_empty() {
             return Err(Error::SecretEmpty(name.to_string()));
         }

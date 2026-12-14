@@ -11,4 +11,6 @@ publish.workspace = true
 [dev-dependencies]
 spile = { path = "../spile" }
 spile-relay = { path = "../spile-relay" }
+spile-toml = { path = "../spile-toml" }
+toml = { version = "0.8", default-features = false, features = ["parse"] }
 tempfile = "3"

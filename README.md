@@ -2,7 +2,9 @@
 
 spile is an egress relay for a confined program. It lets the program reach only the hosts a policy allows, puts secrets into its requests where the program holds only placeholders, and keeps a record of each crossing that never holds a secret.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubating (the interface may still change). Built so far: the network rules and the relay. The command is not built yet.
+Part of the [chrysopoet](https://github.com/chrysopoet) family; the interface may still change. Built so far: the network rules, the network section's format and the relay. The command is not built yet.
+
+Stage: incubating.
 
 ## Why spile
 
@@ -14,7 +16,7 @@ Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubatin
 
 ### How it works
 
-The caller gives the rules: the hosts a program may reach, and the secrets, each bound to the hosts it may be sent to, with their values in memory. The rules have no system calls and depend on nothing, and each request is decided by them alone ([rules](crates/spile/README.md)). Plain HTTP goes to port 80 and tunnels to port 443. A refused request is answered at once and not connected.
+The caller gives the rules: the hosts a program may reach, and the secrets, each bound to the hosts it may be sent to, with their values in memory. A policy's network section, in TOML, is read by spile and handed on unchanged by the caller, which adds only the values ([section](crates/spile-toml/README.md)). The rules have no system calls and depend on nothing, and each request is decided by them alone ([rules](crates/spile/README.md)). Plain HTTP goes to port 80 and tunnels to port 443. A refused request is answered at once and not connected.
 
 The relay is the machine side. It listens on a Unix socket, carries the program's requests, and for an inspected HTTPS request presents a certificate authority made for that run. It offers the post-quantum hybrid key exchange X25519MLKEM768 first. Each decision is kept in order, and holds no secret value and no header value ([relay](crates/spile-relay/README.md)).
 
@@ -87,6 +89,6 @@ crates.io allowed: false
 
 - **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built; it is the item `command` of [docs/plan.toml](docs/plan.toml).
 - **Decisions:** [`docs/adr/`](docs/adr/), starting with [ADR d4ka](docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md).
-- **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
+- **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, [`spile-toml`](crates/spile-toml/README.md) the network section in TOML, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
 
 ## License
