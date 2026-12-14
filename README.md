@@ -2,7 +2,9 @@
 
 spile is an egress relay for a confined program. It lets the program reach only the hosts a policy allows, puts secrets into its requests where the program holds only placeholders, and keeps a record of each crossing that never holds a secret.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: incubating (the interface may still change). Built so far: the network rules and the relay. The command is not built yet.
+Part of the [chrysopoet](https://github.com/chrysopoet) family; the interface may still change. Built so far: the network rules and the relay. The command is not built yet.
+
+Stage: incubating.
 
 ## Why spile
 
