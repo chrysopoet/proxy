@@ -11,6 +11,7 @@ The core: the network rules of a confined program ([ADR d4ka](../../docs/adr/202
 | `is_public(address)` | Whether an address may be reached: not loopback, private, link-local, unique local, shared, documentation, benchmark, multicast, unspecified or broadcast. An IPv4 address inside an IPv6 one is judged as itself |
 | `Secret`, `SecretBinding` | A secret's name and value (its `Debug` hides the value), and the hosts it may be sent to |
 | `placeholder(prefix, name)` | What a program holds in place of a secret: the caller's prefix, then the name |
+| `NetworkSection` | A policy's network section without the secrets' values: `new(hosts, bindings)` (names checked, every bound host a name entry), `hosts`, `bindings`, `into_rules(secrets)`. Its TOML form is [`spile-toml`](../spile-toml/README.md)'s |
 | `Rules` | `new(hosts, bindings, secrets)`: every bound secret given, every bound host a name entry |
 | `Rules::allowing`, `decide`, `tunnel`, `tunnel_decision` | Which entry allows a host (a name before a pattern before `*`); the decision on a request; the verdict on a tunnel (allowed host, port 443, no secret bound) |
 | `Rules::denied_body`, `hosts_line`, `refused_hosts` | The refusal `{"code":"egress_denied","host",…,"policy_line"}`, with the policy's `hosts` line that would allow the host; the hosts a line could allow |

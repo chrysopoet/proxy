@@ -4,7 +4,7 @@
 
 An **egress relay** is the one way a confined program reaches the network. It allows the hosts a policy grants and refuses the rest, puts a secret into a request where the program holds only a placeholder, inspects HTTPS for the hosts a secret is bound to, and records each crossing. A program that holds a placeholder can leak nothing of value, and the record shows what left the machine.
 
-ampoule's VM sandbox reaches its relay over a Unix socket, and its native sandbox over a port. A relay that is a crate inside one sandbox product costs this:
+A sandbox product held such a relay as one of its crates: its VM sandbox reaches the relay over a Unix socket, and its native sandbox over a port. A relay that is a crate inside one sandbox product costs this:
 
 - **A program that is not in that sandbox cannot use it.** An agent run on the host, or in another sandbox, gets no placeholders and no record.
 - **The relay's stage is the sandbox's.** It is small and complete, and would wait for a whole sandbox's publish criteria.
@@ -53,7 +53,8 @@ Named under organisation ADR kftc, each created when its piece starts.
 
 | Crate | Is |
 |---|---|
-| `spile` | The core: the network section and its parser, host matching, placeholders, the decision, the record, the errors. Depends on nothing |
+| `spile` | The core: the network section, host matching, placeholders, the decision, the record, the errors. Depends on nothing |
+| `spile-toml` | The adapter of the network section's format: its TOML parser and its schema (ADR 8w8w) |
 | `spile-relay` | The adapter on the machine: the listener, HTTP, `CONNECT`, the run's certificate authority and TLS on `aws-lc-rs`, as organisation ADR gmyg requires |
 | `spile-testkit` | A fake upstream that fails on demand (refuses, hangs, returns a bad certificate), and the contract of the relay |
 | `spile-cli` | The command, an adapter that holds no logic another caller would need |
@@ -61,21 +62,22 @@ Named under organisation ADR kftc, each created when its piece starts.
 
 ### What each crate holds
 
-The owner chose three points: the network rules are spile's core, which ampoule takes and uses as its own types; the links to a granted host port and host socket stay with ampoule, because a sandbox decides those crossings and a program on the host has no use for them; and the caller gives the placeholder's prefix.
+The owner chose three points: the network rules are spile's core, which that sandbox product takes and uses as its own types; the links to a granted host port and host socket stay with the sandbox product, because a sandbox decides those crossings and a program on the host has no use for them; and the caller gives the placeholder's prefix.
 
-- **The core `spile` holds the network rules:** `Host` and `HostRule` (a name, a `*.name` suffix, or `*`), `is_public`, `Secret` and `SecretBinding`, `Decision`, `Rules` (which entry allows a host, the decision on a request, the verdict on a tunnel, the refusal bodies, the policy line that would allow a host, the replacement of a placeholder in the `Authorization` header), and `Tunnel` with the two ports. It depends on nothing and builds on every system.
+- **The core `spile` holds the network rules:** `Host` and `HostRule` (a name, a `*.name` suffix, or `*`), `is_public`, `Secret` and `SecretBinding`, `NetworkSection` (the hosts and the bindings, without values), `Decision`, `Rules` (which entry allows a host, the decision on a request, the verdict on a tunnel, the refusal bodies, the policy line that would allow a host, the replacement of a placeholder in the `Authorization` header), and `Tunnel` with the two ports. It depends on nothing and builds on every system.
 - **The placeholder's prefix is the caller's.** A placeholder is the prefix, then the secret's name, written by `placeholder(prefix, name)`; `Rules::substitute` takes the prefix. spile names no caller.
 - **Errors have constant identities:** `BadHost`, `BadSecretName`, `SecretEmpty`, `BindingOutsideHosts` and `SecretMissing`. A caller maps them to codes of its own.
 - **The adapter `spile-relay` holds the relay,** behind an interface of spile's own: `Relays::new(folder, placeholder_prefix)` and `open(&Rules)`, which gives a `Relay` with `address`, `decisions`, `trust_anchor` and `close` (which gives the decisions back; dropping it closes it). It is Unix only; on Windows the crate is empty. A test-only constructor sits behind the `test-stand-ins` feature, which no product enables.
 - **`spile-consumer` has no code:** its tests use the library crates alone, building rules, reading a decision, and opening a relay to read a refusal. **There is no `spile-testkit` while the relay has one listener:** no second listener is held to a contract, so the relay's tests keep their stand-in servers.
 - **Every library crate** has `#![warn(missing_docs)]` and a README. The core's documentation starts with what spile is for, and its golden path is a doc test, shown the same in the main README and kept equal by a test.
-- **A dependency test** in the consumer crate: the core depends on nothing, the relay on the core only, the consumer has no normal dependencies, and only the relay takes the TLS crates.
+- **The adapter `spile-toml` reads the network section** from TOML into the core's `NetworkSection`, as ADR 8w8w decides.
+- **A dependency test** in the consumer crate: the core depends on nothing, the relay and `spile-toml` on the core only, the consumer has no normal dependencies, only the relay takes the TLS crates, and only `spile-toml` takes `toml` and `serde`.
 - **Tests.** Security tests show that a secret never reaches a host it is not bound to, that a host not allowed is never connected to, that a private address is refused, and that no decision holds a secret value or a header value. Generated tests check host names and entries, and request heads, without a panic.
 
 ### The advantage claimed, and how it is judged
 
 - **The claim to test:** the one relay that another sandbox, or a program on the host, can take as a component, with placeholders bound to hosts, a refusal that names the line to add, and a record with no secret in it.
-- **The comparison,** recorded with ledgerbook, runs the same task through spile and through each alternative that can run alone, and records the refusals, what each leaks of a secret, and the time a request adds. A claim that does not hold is dropped, not softened.
+- **The comparison,** recorded with the project's measurement tool, runs the same task through spile and through each alternative that can run alone, and records the refusals, what each leaks of a secret, and the time a request adds. A claim that does not hold is dropped, not softened.
 
 ### How the repositories work together
 
@@ -99,7 +101,7 @@ Another product depends on spile through a path dependency while they are develo
 ## Consequences
 
 **Positive**
-- Any confined program, in ampoule or not, can reach the network through one relay with placeholders and a record.
+- Any confined program, in that sandbox or not, can reach the network through one relay with placeholders and a record.
 - Network access is decided in one place, and the relay and the rules it enforces have one home.
 - The relay has its own stage and can be public before the sandbox.
 
@@ -111,10 +113,10 @@ Another product depends on spile through a path dependency while they are develo
 
 ## Alternatives considered
 
-- **Keep it in ampoule.** No new repository, but no program outside ampoule can use it, and the host matching stays in two places. Rejected.
+- **Keep it in the sandbox product.** No new repository, but no program outside that sandbox can use it, and the host matching stays in two places. Rejected.
 - **Adopt a general proxy (Squid, mitmproxy).** Mature, but no placeholders bound to hosts and no refusal that names a line; each would be built on top, in another language. Rejected.
 - **spile keeps the secrets in the system's keychain.** It would own data on the machine and a keychain adapter for each system, which the caller already has. Rejected: the caller gives the values.
-- **Copy the rules into spile, and let ampoule keep its own.** A smaller change in ampoule, but two host matchers. Rejected.
+- **Copy the rules into spile, and let the sandbox product keep its own.** A smaller change there, but two host matchers. Rejected.
 - **Move the port and socket links too.** Another sandbox could take them from spile, but spile would carry a sandbox's crossing that has no use alone. Rejected.
-- **A fixed placeholder form of spile's.** Simpler, but ampoule's guests would see a new form. Rejected.
+- **A fixed placeholder form of spile's.** Simpler, but the sandbox product's guests would see a new form. Rejected.
 - **A library alone, with no command.** A person who runs an agent on the host needs to start it, so it ships one. Rejected.

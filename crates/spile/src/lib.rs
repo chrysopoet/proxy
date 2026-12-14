@@ -28,9 +28,11 @@
 
 mod error;
 mod rules;
+mod section;
 
 pub use error::Error;
 pub use rules::{
     is_public, placeholder, Decision, Host, HostRule, Rules, Secret, SecretBinding, Tunnel,
     PLAIN_PORT, TUNNEL_PORT,
 };
+pub use section::NetworkSection;
