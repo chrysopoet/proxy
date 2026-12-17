@@ -18,6 +18,8 @@
 # adr      ids of the ADRs the item concerns, other than those of the claims it delivers.
 # delivers "<adr id>/<claim id>" of the claims the item gives a check.
 
+# ---- goals
+
 # --------------------------------------------------------------- next
 
 [[item]]
@@ -47,6 +49,8 @@ adr = ["d4ka"]
 design = '''
 The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
 '''
+
+# ---- later
 
 [[item]]
 id = "relay-windows"
