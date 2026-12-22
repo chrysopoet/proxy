@@ -50,6 +50,15 @@ design = '''
 The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
 '''
 
+[[item]]
+id = "section-atomic"
+horizon = "next"
+title = "Preserve the caller’s policy when section parsing fails"
+adr = ["8w8w"]
+design = '''
+spile_toml::take removes keys before decoding and checking. Validate a candidate first and consume only the section keys on success. Use a consumer fixture with unrelated settings and malformed values to check exact preservation on refusal and successful retry.
+'''
+
 # ---- later
 
 [[item]]
@@ -68,4 +77,32 @@ title = "Check how git sends a token so the relay can replace its placeholder"
 adr = ["d4ka"]
 design = '''
 Moved from another product's plan. git's HTTP authentication sends Basic with the token in base64, so the placeholder is not written as such. Whether git's http.extraHeader with a Bearer placeholder is accepted by the common git hosts is not verified.
+'''
+
+[[item]]
+id = "section-location"
+horizon = "later"
+title = "Give policy editors precise field errors"
+after = ["section-atomic"]
+adr = ["8w8w"]
+design = '''
+Provide a stable reason and path including array position for malformed entries in a standalone section or embedded table. Retain source locations when available. Test nested field type errors, empty sections and unrelated caller keys without echoing private values.
+'''
+
+[[item]]
+id = "schema-parity"
+horizon = "later"
+title = "Check the section schema against both parser entry points"
+adr = ["8w8w"]
+design = '''
+Share accepted and refused fixtures across the generated schema, standalone parser and embedded extraction. Document semantic checks beyond structural validation. Verify that callers can generate the same minimal valid section using only the published descriptions.
+'''
+
+[[item]]
+id = "relay-lifecycle"
+horizon = "later"
+title = "Document a complete local relay lifecycle for a library caller"
+adr = ["d4ka"]
+design = '''
+Extend the first-use guide beyond the rules example. Demonstrate startup, readiness, reading a typed decision, shutdown and reporting a startup failure using a disposable local fixture without external services. Check repeated open and close and preserve the existing record format.
 '''
