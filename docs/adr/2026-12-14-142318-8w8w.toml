@@ -33,8 +33,8 @@ check = "test crates/spile-toml/tests/section.rs::a_value_of_the_wrong_shape_is_
 
 [[claim]]
 id = "c7"
-text = "take removes hosts and secrets from the caller's table whatever its answer, and leaves the caller's keys"
-check = "test crates/spile-toml/tests/section.rs::take_removes_the_sections_keys_even_when_it_refuses_them"
+text = "take preserves the policy on refusal and split separates owned keys before validation"
+check = "test crates/spile-toml/tests/section.rs::take_preserves_the_policy_on_refusal_and_split_partitions_it"
 
 [[claim]]
 id = "c8"

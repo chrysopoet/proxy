@@ -34,7 +34,7 @@
 use std::fmt;
 
 mod diagnostic;
-pub use diagnostic::{parse_detailed, take_atomic, Diagnostic, Reason};
+pub use diagnostic::{parse_detailed, take, Diagnostic, Reason};
 
 use serde::Deserialize;
 use spile::{Host, HostRule, NetworkSection, SecretBinding};
@@ -121,20 +121,29 @@ impl Section {
     }
 }
 
-/// Removes the network section's keys, `hosts` and `secrets`, from a policy the caller has parsed,
-/// and reads them. The keys are removed whatever the answer, so the caller reads what is left as its
-/// own, refusing what it does not know, and may report its own faults before this one.
-pub fn take(policy: &mut toml::Table) -> Result<NetworkSection, Error> {
+/// The network keys from an owned policy, awaiting validation.
+pub struct SectionInput(toml::Table);
+
+impl SectionInput {
+    /// Decode the section and apply the core rules.
+    pub fn validate(self) -> Result<NetworkSection, Error> {
+        let section: Section = toml::Value::Table(self.0)
+            .try_into()
+            .map_err(|error: toml::de::Error| Error::Syntax(error.to_string()))?;
+        section.check()
+    }
+}
+
+/// Partition an owned policy without validating either part. A caller may check its
+/// own settings before calling [`SectionInput::validate`]. For in-place editing use [`take`].
+pub fn split(mut policy: toml::Table) -> (toml::Table, SectionInput) {
     let mut section = toml::Table::new();
     for key in KEYS {
         if let Some(value) = policy.remove(key) {
             section.insert(key.to_string(), value);
         }
     }
-    let section: Section = toml::Value::Table(section)
-        .try_into()
-        .map_err(|error: toml::de::Error| Error::Syntax(error.to_string()))?;
-    section.check()
+    (policy, SectionInput(section))
 }
 
 /// Reads a file that is the network section alone: any key but `hosts` and `secrets` is
