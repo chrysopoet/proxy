@@ -1,0 +1,6 @@
+commit = "37fc77843e4c28162061763bb926338042e8180e"
+date = 2026-12-22
+
+[[result]]
+check = "test crates/spile-toml/tests/section.rs::take_preserves_the_policy_on_refusal_and_split_partitions_it"
+verdict = "pass"
