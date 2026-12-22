@@ -980,6 +980,7 @@ dependencies = [
  "serde_json",
  "spile",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]

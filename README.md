@@ -85,6 +85,20 @@ crates.io allowed: false
 {"code":"egress_denied","host":"crates.io","policy_line":"hosts = [\"*.github.com\", \"crates.io\"]"}
 ```
 
+### Edit a policy
+
+Start with an empty file to allow nothing. The two arrays in `spile_toml::schema()["properties"]` both default to empty. For a useful first rule use `hosts = ["api.example.com"]`. Schema validation checks shape and spelling. Parsing also checks each binding against an exact allowed name, ignoring case.
+
+Use `parse_detailed(text)` for a file and `take_atomic(&mut table)` to extract a section alongside other settings. On refusal, fix the reported path (for example `secrets[0].hosts[1]`) and retry with the same table. Only text can supply byte ranges. Existing `take` consumes both keys even on refusal so callers can check their remaining settings.
+
+### Try a local relay on Unix
+
+Run `cargo test -p spile-consumer --test consumer a_relay` for the [complete example](crates/spile-consumer/tests/consumer.rs). It uses a temporary directory, refuses a request locally and repeats with a fresh socket.
+
+1. Call `Relays::new(folder, prefix).open(&rules)`. Report the returned I/O error and stop on failure. The example uses a regular file as the folder to exercise this case.
+2. A successful return means the socket is listening. Connect a Unix stream to `relay.address()`, send the request and read the reply.
+3. Read `relay.decisions()` while running. Check each decision's `host` and `allowed` fields. Finish with `relay.close()` for the final record and socket cleanup.
+
 ## Explore further
 
 - **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built; it is the item `command` of [docs/plan.toml](docs/plan.toml).

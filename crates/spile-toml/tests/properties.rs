@@ -198,8 +198,20 @@ proptest! {
         let mut own = section.clone();
         own.as_object_mut().unwrap().remove("extra");
         let text = toml_text(&own);
+        let valid = jsonschema::validator_for(&schema()).unwrap().is_valid(&own) && bound_inside(&own);
+        let mut candidate = policy.clone();
+        let atomic = spile_toml::take_atomic(&mut candidate);
+        prop_assert_eq!(valid, atomic.is_ok());
+        prop_assert_eq!(valid, spile_toml::parse_detailed(&text).is_ok());
+        if !valid {
+            prop_assert_eq!(&candidate,&policy);
+        }
         match (take(&mut policy), parse(&text)) {
-            (Ok(a), Ok(b)) => prop_assert_eq!(a, b),
+            (Ok(a), Ok(b)) => {
+                prop_assert_eq!(&a, &b);
+                prop_assert_eq!(atomic, Ok(a));
+                prop_assert_eq!(candidate, policy.clone());
+            }
             (Err(Error::Rule(a)), Err(Error::Rule(b))) => prop_assert_eq!(a, b),
             (Err(Error::Syntax(_)), Err(Error::Syntax(_))) => {}
             other => prop_assert!(false, "{text}: {other:?}"),
@@ -207,6 +219,20 @@ proptest! {
         prop_assert!(!policy.contains_key("hosts") && !policy.contains_key("secrets"));
         prop_assert!(policy.contains_key("memory_mib"));
     }
+}
+
+#[test]
+fn published_defaults_generate_a_valid_empty_policy() {
+    let document = schema();
+    let mut policy = toml::Table::new();
+    for (key, field) in document["properties"].as_object().unwrap() {
+        let value = serde_json::from_value(field["default"].clone()).unwrap();
+        policy.insert(key.clone(), value);
+    }
+    let text = toml::to_string(&policy).unwrap();
+    assert_eq!(parse(&text).unwrap(), spile::NetworkSection::default());
+    assert_eq!(take(&mut policy).unwrap(), spile::NetworkSection::default());
+    assert!(policy.is_empty());
 }
 
 /// A valid section whose text the fuzz tests cut and change.
