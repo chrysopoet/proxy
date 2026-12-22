@@ -89,7 +89,7 @@ crates.io allowed: false
 
 Start with an empty file to allow nothing. The two arrays in `spile_toml::schema()["properties"]` both default to empty. For a useful first rule use `hosts = ["api.example.com"]`. Schema validation checks shape and spelling. Parsing also checks each binding against an exact allowed name, ignoring case.
 
-Use `parse_detailed(text)` for a file and `take_atomic(&mut table)` to extract a section alongside other settings. On refusal, fix the reported path (for example `secrets[0].hosts[1]`) and retry with the same table. Only text can supply byte ranges. Existing `take` consumes both keys even on refusal so callers can check their remaining settings.
+Use `parse_detailed(text)` for a file and `take(&mut table)` to extract a section alongside other settings. On refusal, fix the reported path (for example `secrets[0].hosts[1]`) and retry with the same table. Only text can supply byte ranges. When you own the table, use `let (settings, network) = spile_toml::split(table);` to validate your settings first, then call `network.validate()`.
 
 ### Try a local relay on Unix
 

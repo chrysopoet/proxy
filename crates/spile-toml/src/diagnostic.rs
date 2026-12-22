@@ -1,5 +1,5 @@
 //! Editor diagnostics. Only known field names and numeric indexes leave this module.
-use super::{parse, take, Error, KEYS};
+use super::{parse, Error, SectionInput, KEYS};
 use spile::{Host, HostRule, NetworkSection};
 use std::{fmt, ops::Range};
 use toml::{Table, Value};
@@ -77,13 +77,15 @@ fn source_span(text: &str, path: &str) -> Option<Range<usize>> {
 }
 
 /// Extract only a valid section. On any failure the entire caller table stays unchanged.
-/// Use [`take`] when the caller must inspect remaining keys even on failure.
-pub fn take_atomic(policy: &mut Table) -> Result<NetworkSection, Diagnostic> {
-    let mut candidate = KEYS
+/// Use [`super::split`] when the caller must inspect remaining keys even on failure.
+pub fn take(policy: &mut Table) -> Result<NetworkSection, Diagnostic> {
+    let candidate = KEYS
         .iter()
         .filter_map(|&key| policy.get(key).map(|v| (key.to_owned(), v.clone())))
         .collect();
-    let section = take(&mut candidate).map_err(|error| locate(policy, &error))?;
+    let section = SectionInput(candidate)
+        .validate()
+        .map_err(|error| locate(policy, &error))?;
     for key in KEYS {
         policy.remove(key);
     }

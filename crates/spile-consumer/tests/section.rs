@@ -11,7 +11,7 @@ fn an_editor_can_repair_a_policy_in_place() {
     let mut policy: toml::Table = toml::from_str(text).unwrap();
     policy.insert("memory".into(), 512.into());
     let before = policy.clone();
-    let error = spile_toml::take_atomic(&mut policy).unwrap_err();
+    let error = spile_toml::take(&mut policy).unwrap_err();
     assert_eq!(before, policy);
     assert_eq!(error.path, "secrets[0].hosts[1]");
     assert_eq!(error.reason, spile_toml::Reason::Type);
@@ -22,16 +22,16 @@ fn an_editor_can_repair_a_policy_in_place() {
     assert_eq!(&text[standalone.span.unwrap()], "42");
     policy["secrets"][0]["hosts"][1] = "b".into();
     let before = policy.clone();
-    let outside = spile_toml::take_atomic(&mut policy).unwrap_err();
+    let outside = spile_toml::take(&mut policy).unwrap_err();
     assert_eq!(before, policy);
     assert_eq!(outside.reason, spile_toml::Reason::OutsideHosts);
     assert_eq!(outside.path, error.path);
     policy["secrets"][0]["hosts"][1] = "a".into();
-    spile_toml::take_atomic(&mut policy).unwrap();
+    spile_toml::take(&mut policy).unwrap();
     assert_eq!(policy.len(), 1);
     assert_eq!(policy["memory"].as_integer(), Some(512));
     assert_eq!(
-        spile_toml::take_atomic(&mut policy),
+        spile_toml::take(&mut policy),
         spile_toml::parse_detailed("")
     );
 }
@@ -77,8 +77,9 @@ fn a_product_passes_the_section_on_and_keeps_its_own_keys() {
 #[test]
 fn a_product_decides_on_the_errors_identity() {
     let refuse = |text: &str| {
-        let mut policy: toml::Table = toml::from_str(text).unwrap();
-        spile_toml::take(&mut policy).unwrap_err()
+        let policy = toml::from_str(text).unwrap();
+        let (_, network) = spile_toml::split(policy);
+        network.validate().unwrap_err()
     };
     assert_eq!(
         refuse("hosts = [\"not a host\"]"),

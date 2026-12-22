@@ -200,13 +200,14 @@ proptest! {
         let text = toml_text(&own);
         let valid = jsonschema::validator_for(&schema()).unwrap().is_valid(&own) && bound_inside(&own);
         let mut candidate = policy.clone();
-        let atomic = spile_toml::take_atomic(&mut candidate);
+        let atomic = take(&mut candidate);
         prop_assert_eq!(valid, atomic.is_ok());
         prop_assert_eq!(valid, spile_toml::parse_detailed(&text).is_ok());
         if !valid {
             prop_assert_eq!(&candidate,&policy);
         }
-        match (take(&mut policy), parse(&text)) {
+        let (policy, network) = spile_toml::split(policy);
+        match (network.validate(), parse(&text)) {
             (Ok(a), Ok(b)) => {
                 prop_assert_eq!(&a, &b);
                 prop_assert_eq!(atomic, Ok(a));

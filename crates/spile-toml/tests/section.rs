@@ -199,10 +199,14 @@ fn take_reads_the_sections_keys_and_leaves_the_callers() {
 }
 
 #[test]
-fn take_removes_the_sections_keys_even_when_it_refuses_them() {
+fn take_preserves_the_policy_on_refusal_and_split_partitions_it() {
     let mut policy: toml::Table =
         toml::from_str("cpus = 2\nhosts = [\"a b\"]\nsecrets = 3\n").unwrap();
+    let original = policy.clone();
     assert!(take(&mut policy).is_err());
+    assert_eq!(policy, original);
+    let (policy, network) = spile_toml::split(policy);
+    assert!(network.validate().is_err());
     assert_eq!(policy.keys().collect::<Vec<_>>(), ["cpus"]);
 }
 
@@ -215,8 +219,10 @@ fn take_gives_the_same_answer_as_parse() {
         "[[secrets]]\nname = \"bad-name\"\nhosts = []",
         "[[secrets]]\nname = \"T\"\nhosts = [\"x.example\"]",
     ] {
-        let mut table: toml::Table = toml::from_str(text).unwrap();
-        match (take(&mut table), parse(text)) {
+        let table: toml::Table = toml::from_str(text).unwrap();
+        assert_eq!(take(&mut table.clone()).is_ok(), parse(text).is_ok());
+        let (_, network) = spile_toml::split(table);
+        match (network.validate(), parse(text)) {
             (Ok(a), Ok(b)) => assert_eq!(a, b),
             (Err(Error::Rule(a)), Err(Error::Rule(b))) => assert_eq!(a, b),
             (Err(Error::Syntax(_)), Err(Error::Syntax(_))) => {}
