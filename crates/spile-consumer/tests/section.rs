@@ -5,6 +5,37 @@
 use spile::{Error, Host, Secret};
 use spile_toml::Error as SectionError;
 
+#[test]
+fn an_editor_can_repair_a_policy_in_place() {
+    let text = "hosts=['a']\n[[secrets]]\nname='PRIVATE'\nhosts=['a',42]";
+    let mut policy: toml::Table = toml::from_str(text).unwrap();
+    policy.insert("memory".into(), 512.into());
+    let before = policy.clone();
+    let error = spile_toml::take_atomic(&mut policy).unwrap_err();
+    assert_eq!(before, policy);
+    assert_eq!(error.path, "secrets[0].hosts[1]");
+    assert_eq!(error.reason, spile_toml::Reason::Type);
+    assert_eq!(error.span, None);
+    assert!(!format!("{error} {error:?}").contains("PRIVATE"));
+    let standalone = spile_toml::parse_detailed(text).unwrap_err();
+    assert_eq!(error.path, standalone.path);
+    assert_eq!(&text[standalone.span.unwrap()], "42");
+    policy["secrets"][0]["hosts"][1] = "b".into();
+    let before = policy.clone();
+    let outside = spile_toml::take_atomic(&mut policy).unwrap_err();
+    assert_eq!(before, policy);
+    assert_eq!(outside.reason, spile_toml::Reason::OutsideHosts);
+    assert_eq!(outside.path, error.path);
+    policy["secrets"][0]["hosts"][1] = "a".into();
+    spile_toml::take_atomic(&mut policy).unwrap();
+    assert_eq!(policy.len(), 1);
+    assert_eq!(policy["memory"].as_integer(), Some(512));
+    assert_eq!(
+        spile_toml::take_atomic(&mut policy),
+        spile_toml::parse_detailed("")
+    );
+}
+
 const POLICY: &str = r#"
 memory_mib = 512
 hosts = ["api.example.com", "*.github.com"]

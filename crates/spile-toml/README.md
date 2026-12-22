@@ -16,6 +16,8 @@ Both keys may be left out; the section then allows nothing. `schema()` gives eve
 
 ## Interface
 
+For editing use `parse_detailed` (standalone) or `take_atomic` (embedded). Both give typed reasons and field paths without input values. The former uses `toml_edit` for byte ranges when available. The latter preserves all keys on failure so a caller can repair and retry.
+
 | Item | Is |
 |---|---|
 | `take(&mut toml::Table)` | Removes `hosts` and `secrets` from a policy the caller parsed, and reads them. The keys are removed whatever the answer, so the caller reads what is left as its own |

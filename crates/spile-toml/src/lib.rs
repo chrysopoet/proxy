@@ -33,6 +33,9 @@
 
 use std::fmt;
 
+mod diagnostic;
+pub use diagnostic::{parse_detailed, take_atomic, Diagnostic, Reason};
+
 use serde::Deserialize;
 use spile::{Host, HostRule, NetworkSection, SecretBinding};
 
