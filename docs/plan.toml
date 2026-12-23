@@ -77,3 +77,29 @@ title = "Keep composed external lookups within egress grants"
 design = '''
 Use a local relay fixture to correlate permitted requests with operation IDs and keep injected secrets out of results and traces. Deny a second destination and verify no retry through another route. Exercise this optional adapter with a fixture for the Chrysopoet compounder-execution comparison.
 '''
+
+[[item]]
+id = "request-grants"
+horizon = "later"
+title = "Check endpoint, client and request before releasing a credential"
+design = '''
+Bind a grant to a pinned program, destination, method and protocol operation. Exercise a replaced binary, redirect, forbidden write and wrong endpoint. Keep placeholders out of upstream requests and values out of logs.
+'''
+
+[[item]]
+id = "rule-preview"
+horizon = "later"
+title = "Explain the effect of a proposed relay rule"
+after = ["request-grants"]
+design = '''
+Replay allowed and denied traces offline. Show the matching line, shadowed grants and newly reachable destinations before accepting changes.
+'''
+
+[[item]]
+id = "proxy-trace"
+horizon = "later"
+title = "Relay through a corporate proxy with a redacted audit trail"
+after = ["record-stream"]
+design = '''
+Verify proxy failures, tunnel limits and request correlation. Reject bypass and test that neither proxy nor origin credentials enter trace output.
+'''
