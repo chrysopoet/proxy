@@ -53,6 +53,22 @@ The same task through spile and through each alternative that can run alone, rec
 # ---- later
 
 [[item]]
+id = "compounder-execution"
+horizon = "later"
+title = "Keep composed external lookups within egress grants"
+design = '''
+Use a local relay fixture to correlate permitted requests with operation IDs and keep injected secrets out of results and traces. Deny a second destination and verify no retry through another route. Exercise this optional adapter with a fixture for the Chrysopoet compounder-execution comparison.
+'''
+
+[[item]]
+id = "crossing-outcome"
+horizon = "later"
+title = "Make attempted boundary crossings visible to replay and reuse checks"
+design = '''
+Record attempted, denied, completed and indeterminate crossings with scoped IDs only. Use dummy secrets and a local fixture. Force a disconnect after dispatch. The caller must refuse pure-result reuse on uncertainty and must never retry an external action on resume.
+'''
+
+[[item]]
 id = "git-token-check"
 horizon = "later"
 title = "Check how git sends a token so the relay can replace its placeholder"
@@ -68,14 +84,6 @@ title = "The relay on Windows"
 adr = ["d4ka"]
 design = '''
 Moved from another product's plan. It needs a named pipe or a TCP port on loopback with a token. Not decided, and it waits for a Windows machine, after the macOS work.
-'''
-
-[[item]]
-id = "compounder-execution"
-horizon = "later"
-title = "Keep composed external lookups within egress grants"
-design = '''
-Use a local relay fixture to correlate permitted requests with operation IDs and keep injected secrets out of results and traces. Deny a second destination and verify no retry through another route. Exercise this optional adapter with a fixture for the Chrysopoet compounder-execution comparison.
 '''
 
 [[item]]
