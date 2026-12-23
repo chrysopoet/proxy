@@ -87,6 +87,15 @@ Bind a grant to a pinned program, destination, method and protocol operation. Ex
 '''
 
 [[item]]
+id = "relay-inspection"
+horizon = "later"
+title = "Test an optional request inspection step after grant validation"
+after = ["request-grants"]
+design = '''
+Use dummy values and a local test endpoint. Compare allowed, denied, redirected and malformed operations with the inspector present and unavailable. It may narrow authority only. Verify blocked calls release no value and record a redacted reason.
+'''
+
+[[item]]
 id = "rule-preview"
 horizon = "later"
 title = "Explain the effect of a proposed relay rule"
