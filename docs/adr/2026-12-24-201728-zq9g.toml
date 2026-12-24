@@ -1,0 +1,5 @@
+area = "quality"
+
+[[claim]]
+id = "c1"
+text = "CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes."
