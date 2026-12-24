@@ -1,6 +1,6 @@
 [["docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md"]]
 heading = """
-# ADR d4ka: spile: the egress relay as its own product
+# ADR chrysopoet/spile/d4ka: spile: the egress relay as its own product
 """
 body = """
 
@@ -152,7 +152,7 @@ body = """
 
 [["docs/adr/2026-12-14-142318-8w8w-the-network-section-its-format-and-a-parser-that-takes-it-fr.md"]]
 heading = """
-# ADR 8w8w: The network section: its format, and a parser that takes it from the caller's TOML table
+# ADR chrysopoet/spile/8w8w: The network section: its format, and a parser that takes it from the caller's TOML table
 """
 body = """
 
@@ -247,7 +247,7 @@ body = """
 
 [["docs/adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md"]]
 heading = """
-# ADR zq9g: Run programs under an explicit egress policy from the CLI
+# ADR chrysopoet/spile/zq9g: Run programs under an explicit egress policy from the CLI
 """
 body = """
 

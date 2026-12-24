@@ -23,9 +23,9 @@ namespace = "chrysopoet/spile"
 # ---- goals
 
 [[goal]]
-id = "policy-command"
+id = "chrysopoet/spile/policy-command"
 title = "Run programs under an explicit egress policy from the CLI"
-adr = "zq9g"
+adr = "chrysopoet/spile/zq9g"
 
 # --------------------------------------------------------------- next
 
@@ -33,8 +33,8 @@ adr = "zq9g"
 id = "chrysopoet/spile/command"
 horizon = "next"
 title = "The command: spile run, with its schema and help"
-adr = ["d4ka", "8w8w"]
-delivers = ["zq9g/c1"]
+adr = ["chrysopoet/spile/d4ka", "chrysopoet/spile/8w8w"]
+delivers = ["chrysopoet/spile/zq9g/c1"]
 design = '''
 `spile run --policy FILE [--port N] [--json] -- PROGRAM [ARGS...]`, in a `spile-cli` crate, with spile's own placeholder form. The policy file is the network section alone, read with `spile_toml::parse`, and `schema` prints `spile_toml::schema` under input. Each secret's value comes from an environment variable that the policy names: the secret's `name`, unless the section gains a key for it, which changes ADR 8w8w. With a second listener, `spile-testkit` holds both to the relay's contract, with a fake upstream that refuses, hangs or returns a bad certificate. Done when its end-to-end tests cover its exit codes, its standard output and its `--json` shape.
 '''
@@ -43,7 +43,7 @@ design = '''
 id = "chrysopoet/spile/record-stream"
 horizon = "next"
 title = "The record as a stream"
-adr = ["d4ka"]
+adr = ["chrysopoet/spile/d4ka"]
 design = '''
 A caller reads crossings as they happen, so a long session can be watched. `Relay::decisions` gives a copy of those taken so far. Done when a test reads crossings from the stream before the relay closes.
 '''
@@ -53,7 +53,7 @@ id = "chrysopoet/spile/comparison"
 horizon = "next"
 title = "The comparison with each alternative that can run alone"
 after = ["chrysopoet/spile/command"]
-adr = ["d4ka"]
+adr = ["chrysopoet/spile/d4ka"]
 design = '''
 The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
 '''
@@ -80,7 +80,7 @@ Record attempted, denied, completed and indeterminate crossings with scoped IDs 
 id = "chrysopoet/spile/git-token-check"
 horizon = "later"
 title = "Check how git sends a token so the relay can replace its placeholder"
-adr = ["d4ka"]
+adr = ["chrysopoet/spile/d4ka"]
 design = '''
 Moved from another product's plan. git's HTTP authentication sends Basic with the token in base64, so the placeholder is not written as such. Whether git's http.extraHeader with a Bearer placeholder is accepted by the common git hosts is not verified.
 '''
@@ -89,7 +89,7 @@ Moved from another product's plan. git's HTTP authentication sends Basic with th
 id = "chrysopoet/spile/relay-windows"
 horizon = "later"
 title = "The relay on Windows"
-adr = ["d4ka"]
+adr = ["chrysopoet/spile/d4ka"]
 design = '''
 Moved from another product's plan. It needs a named pipe or a TCP port on loopback with a token. Not decided, and it waits for a Windows machine, after the macOS work.
 '''
