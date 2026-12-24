@@ -128,3 +128,13 @@ after = ["chrysopoet/spile/record-stream"]
 design = '''
 Verify proxy failures, tunnel limits and request correlation. Reject bypass and test that neither proxy nor origin credentials enter trace output.
 '''
+
+[[item]]
+id = "chrysopoet/spile/destination-scope"
+horizon = "later"
+title = "Keep every relay hop inside the operation grant"
+after = ["chrysopoet/spile/compounder-execution"]
+acceptance = "An allowed request succeeds. The forbidden listener receives zero requests and zero credentials after a redirect, port change or revocation."
+design = '''
+Helios priority 2 of 6. Extend spile/compounder-execution with ampoule/effect-grants. Recheck destination and port at each redirect, retry and policy revision using two disposable local endpoints. Bind credential injection to the authorized destination.
+'''

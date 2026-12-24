@@ -32,6 +32,7 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 - `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation · after `chrysopoet/spile/request-grants`
 - `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule · after `chrysopoet/spile/request-grants`
 - `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail · after `chrysopoet/spile/record-stream`
+- `chrysopoet/spile/destination-scope` Keep every relay hop inside the operation grant · after `chrysopoet/spile/compounder-execution`
 
 ## Open questions
 
