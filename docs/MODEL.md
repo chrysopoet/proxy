@@ -11,7 +11,8 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-No goal recorded.
+- **Current** · `policy-command` Run programs under an explicit egress policy from the CLI
+  - [ ] `zq9g/c1` CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes.
 
 ## Plan
 
