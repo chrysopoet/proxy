@@ -1,3 +1,5 @@
+namespace = "chrysopoet/spile"
+
 # What is left to do. Work, not decisions and not current state: the decisions are in docs/adr/,
 # what is built is in the README.
 #
@@ -28,7 +30,7 @@ adr = "zq9g"
 # --------------------------------------------------------------- next
 
 [[item]]
-id = "command"
+id = "chrysopoet/spile/command"
 horizon = "next"
 title = "The command: spile run, with its schema and help"
 adr = ["d4ka", "8w8w"]
@@ -38,7 +40,7 @@ design = '''
 '''
 
 [[item]]
-id = "record-stream"
+id = "chrysopoet/spile/record-stream"
 horizon = "next"
 title = "The record as a stream"
 adr = ["d4ka"]
@@ -47,10 +49,10 @@ A caller reads crossings as they happen, so a long session can be watched. `Rela
 '''
 
 [[item]]
-id = "comparison"
+id = "chrysopoet/spile/comparison"
 horizon = "next"
 title = "The comparison with each alternative that can run alone"
-after = ["command"]
+after = ["chrysopoet/spile/command"]
 adr = ["d4ka"]
 design = '''
 The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
@@ -59,7 +61,7 @@ The same task through spile and through each alternative that can run alone, rec
 # ---- later
 
 [[item]]
-id = "compounder-execution"
+id = "chrysopoet/spile/compounder-execution"
 horizon = "later"
 title = "Keep composed external lookups within egress grants"
 design = '''
@@ -67,7 +69,7 @@ Use a local relay fixture to correlate permitted requests with operation IDs and
 '''
 
 [[item]]
-id = "crossing-outcome"
+id = "chrysopoet/spile/crossing-outcome"
 horizon = "later"
 title = "Make attempted boundary crossings visible to replay and reuse checks"
 design = '''
@@ -75,7 +77,7 @@ Record attempted, denied, completed and indeterminate crossings with scoped IDs 
 '''
 
 [[item]]
-id = "git-token-check"
+id = "chrysopoet/spile/git-token-check"
 horizon = "later"
 title = "Check how git sends a token so the relay can replace its placeholder"
 adr = ["d4ka"]
@@ -84,7 +86,7 @@ Moved from another product's plan. git's HTTP authentication sends Basic with th
 '''
 
 [[item]]
-id = "relay-windows"
+id = "chrysopoet/spile/relay-windows"
 horizon = "later"
 title = "The relay on Windows"
 adr = ["d4ka"]
@@ -93,7 +95,7 @@ Moved from another product's plan. It needs a named pipe or a TCP port on loopba
 '''
 
 [[item]]
-id = "request-grants"
+id = "chrysopoet/spile/request-grants"
 horizon = "later"
 title = "Check endpoint, client and request before releasing a credential"
 design = '''
@@ -101,28 +103,28 @@ Bind a grant to a pinned program, destination, method and protocol operation. Ex
 '''
 
 [[item]]
-id = "relay-inspection"
+id = "chrysopoet/spile/relay-inspection"
 horizon = "later"
 title = "Test an optional request inspection step after grant validation"
-after = ["request-grants"]
+after = ["chrysopoet/spile/request-grants"]
 design = '''
 Use dummy values and a local test endpoint. Compare allowed, denied, redirected and malformed operations with the inspector present and unavailable. It may narrow authority only. Verify blocked calls release no value and record a redacted reason.
 '''
 
 [[item]]
-id = "rule-preview"
+id = "chrysopoet/spile/rule-preview"
 horizon = "later"
 title = "Explain the effect of a proposed relay rule"
-after = ["request-grants"]
+after = ["chrysopoet/spile/request-grants"]
 design = '''
 Replay allowed and denied traces offline. Show the matching line, shadowed grants and newly reachable destinations before accepting changes.
 '''
 
 [[item]]
-id = "proxy-trace"
+id = "chrysopoet/spile/proxy-trace"
 horizon = "later"
 title = "Relay through a corporate proxy with a redacted audit trail"
-after = ["record-stream"]
+after = ["chrysopoet/spile/record-stream"]
 design = '''
 Verify proxy failures, tunnel limits and request correlation. Reject bypass and test that neither proxy nor origin credentials enter trace output.
 '''

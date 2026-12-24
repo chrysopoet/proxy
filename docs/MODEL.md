@@ -18,20 +18,20 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ### Next
 
-- `command` The command: spile run, with its schema and help · ready
-- `record-stream` The record as a stream · ready
-- `comparison` The comparison with each alternative that can run alone · after `command`
+- `chrysopoet/spile/command` The command: spile run, with its schema and help · ready
+- `chrysopoet/spile/record-stream` The record as a stream · ready
+- `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · after `chrysopoet/spile/command`
 
 ### Later
 
-- `compounder-execution` Keep composed external lookups within egress grants
-- `crossing-outcome` Make attempted boundary crossings visible to replay and reuse checks
-- `git-token-check` Check how git sends a token so the relay can replace its placeholder
-- `relay-windows` The relay on Windows
-- `request-grants` Check endpoint, client and request before releasing a credential
-- `relay-inspection` Test an optional request inspection step after grant validation · after `request-grants`
-- `rule-preview` Explain the effect of a proposed relay rule · after `request-grants`
-- `proxy-trace` Relay through a corporate proxy with a redacted audit trail · after `record-stream`
+- `chrysopoet/spile/compounder-execution` Keep composed external lookups within egress grants
+- `chrysopoet/spile/crossing-outcome` Make attempted boundary crossings visible to replay and reuse checks
+- `chrysopoet/spile/git-token-check` Check how git sends a token so the relay can replace its placeholder
+- `chrysopoet/spile/relay-windows` The relay on Windows
+- `chrysopoet/spile/request-grants` Check endpoint, client and request before releasing a credential
+- `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation · after `chrysopoet/spile/request-grants`
+- `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule · after `chrysopoet/spile/request-grants`
+- `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail · after `chrysopoet/spile/record-stream`
 
 ## Open questions
 
