@@ -11,8 +11,8 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-- **Current** · `policy-command` Run programs under an explicit egress policy from the CLI
-  - [ ] `zq9g/c1` CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes.
+- **Current** · `chrysopoet/spile/policy-command` Run programs under an explicit egress policy from the CLI
+  - [ ] `chrysopoet/spile/zq9g/c1` CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes.
 
 ## Plan
 
@@ -39,9 +39,9 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Decisions
 
-- [`d4ka` spile: the egress relay as its own product](adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md#decision)
+- [`chrysopoet/spile/d4ka` spile: the egress relay as its own product](adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md#decision)
   > **Stage:** incubating.
-- [`8w8w` The network section: its format, and a parser that takes it from the caller's TOML table](adr/2026-12-14-142318-8w8w-the-network-section-its-format-and-a-parser-that-takes-it-fr.md#decision)
+- [`chrysopoet/spile/8w8w` The network section: its format, and a parser that takes it from the caller's TOML table](adr/2026-12-14-142318-8w8w-the-network-section-its-format-and-a-parser-that-takes-it-fr.md#decision)
   > ### The format
-- [`zq9g` Run programs under an explicit egress policy from the CLI](adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md#decision)
+- [`chrysopoet/spile/zq9g` Run programs under an explicit egress policy from the CLI](adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md#decision)
   > Exercise the command through the same policy and result contract as the library.
