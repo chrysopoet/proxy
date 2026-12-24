@@ -42,3 +42,5 @@ No goal recorded.
   > **Stage:** incubating.
 - [`8w8w` The network section: its format, and a parser that takes it from the caller's TOML table](adr/2026-12-14-142318-8w8w-the-network-section-its-format-and-a-parser-that-takes-it-fr.md#decision)
   > ### The format
+- [`zq9g` Run programs under an explicit egress policy from the CLI](adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md#decision)
+  > Exercise the command through the same policy and result contract as the library.
