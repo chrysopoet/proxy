@@ -83,8 +83,8 @@ The owner chose three points: the network rules are spile's core, which that san
 - **The core `spile` holds the network rules:** `Host` and `HostRule` (a name, a `*.name` suffix, or `*`), `is_public`, `Secret` and `SecretBinding`, `NetworkSection` (the hosts and the bindings, without values), `Decision`, `Rules` (which entry allows a host, the decision on a request, the verdict on a tunnel, the refusal bodies, the policy line that would allow a host, the replacement of a placeholder in the `Authorization` header), and `Tunnel` with the two ports. It depends on nothing and builds on every system.
 - **The placeholder's prefix is the caller's.** A placeholder is the prefix, then the secret's name, written by `placeholder(prefix, name)`; `Rules::substitute` takes the prefix. spile names no caller.
 - **Errors have constant identities:** `BadHost`, `BadSecretName`, `SecretEmpty`, `BindingOutsideHosts` and `SecretMissing`. A caller maps them to codes of its own.
-- **The adapter `spile-relay` holds the relay,** behind an interface of spile's own: `Relays::new(folder, placeholder_prefix)` and `open(&Rules)`, which gives a `Relay` with `address`, `decisions`, `trust_anchor` and `close` (which gives the decisions back; dropping it closes it). It is Unix only; on Windows the crate is empty. A test-only constructor sits behind the `test-stand-ins` feature, which no product enables.
-- **`spile-consumer` has no code:** its tests use the library crates alone, building rules, reading a decision, and opening a relay to read a refusal. **There is no `spile-testkit` while the relay has one listener:** no second listener is held to a contract, so the relay's tests keep their stand-in servers.
+- **The relay adapter** provides `Relays::loopback` on all targets and `Relays::open` on Unix. The loopback listener binds IPv4 localhost and requires a fresh proxy password on each run. Both listeners expose `subscribe`, `decisions`, `trust_anchor` and `close`. The test-only resolver is behind the `test-stand-ins` feature.
+- **The consumer crate** exercises the public libraries alone. `spile-testkit` checks the shared listener contract and hosts disposable upstream fixtures.
 - **Every library crate** has `#![warn(missing_docs)]` and a README. The core's documentation starts with what spile is for, and its golden path is a doc test, shown the same in the main README and kept equal by a test.
 - **The adapter `spile-toml` reads the network section** from TOML into the core's `NetworkSection`, as ADR 8w8w decides.
 - **A dependency test** in the consumer crate: the core depends on nothing, the relay and `spile-toml` on the core only, the consumer has no normal dependencies, only the relay takes the TLS crates, and only `spile-toml` takes `toml` and `serde`.
@@ -101,7 +101,7 @@ Another product depends on spile through a path dependency while they are develo
 
 ### Supported systems and tests
 
-- **macOS, Linux and Windows.** Windows is built and linted in a container and its tests are not run, so Windows behaviour is not verified.
+- **macOS, Linux and Windows.** The authenticated loopback listener has been exercised on macOS. Verify the common listener contract on Windows before closing the Windows plan item.
 - **No inference engine is involved,** so the runtimes do not apply.
 - **Tests:** the core's decisions with fakes; the relay's contract against the fake upstream; fuzz tests of the request parser and of the network section, as both are untrusted input; security tests that a secret never appears in the record, in a refusal or in a log, that a host not allowed is never connected to, and that a name resolving to a private address is refused. Every test needs only the machine, so all are in CI and in the local 5-minute group.
 
