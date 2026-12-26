@@ -21,6 +21,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -162,7 +163,7 @@ impl Relays {
             prefix: self.prefix.clone(),
             resolve: self.resolve.clone(),
             check_addresses: self.check_addresses,
-            decisions: Mutex::new(Vec::new()),
+            decisions: Mutex::new(Record::default()),
             stop: AtomicBool::new(false),
             roots: Arc::new(roots),
             authority,
@@ -185,7 +186,7 @@ struct Shared {
     resolve: Resolver,
     /// Whether a name's address must be public. Off only for a stand-in in a test.
     check_addresses: bool,
-    decisions: Mutex<Vec<Decision>>,
+    decisions: Mutex<Record>,
     stop: AtomicBool,
     /// The roots an inspected host's certificate is checked against.
     roots: Arc<rustls::RootCertStore>,
@@ -193,13 +194,29 @@ struct Shared {
     authority: Option<inspect::Authority>,
 }
 
+#[derive(Default)]
+struct Record {
+    rows: Vec<Decision>,
+    watchers: Vec<Sender<Decision>>,
+}
+
 impl Shared {
     fn record(&self, decision: Decision) {
-        lock(&self.decisions).push(decision);
+        let mut record = lock(&self.decisions);
+        record
+            .watchers
+            .retain(|tx| tx.send(decision.clone()).is_ok());
+        record.rows.push(decision);
+    }
+
+    fn subscribe(&self) -> Receiver<Decision> {
+        let (tx, rx) = channel();
+        lock(&self.decisions).watchers.push(tx);
+        rx
     }
 
     fn decisions(&self) -> Vec<Decision> {
-        lock(&self.decisions).clone()
+        lock(&self.decisions).rows.clone()
     }
 }
 
@@ -220,6 +237,11 @@ pub struct Relay {
 
 #[cfg(unix)]
 impl Relay {
+    /// Receive future decisions in record order until close. Drop to unsubscribe.
+    pub fn subscribe(&self) -> Receiver<Decision> {
+        self.shared.subscribe()
+    }
+
     /// The Unix socket a program's requests come to.
     pub fn address(&self) -> &Path {
         &self.socket

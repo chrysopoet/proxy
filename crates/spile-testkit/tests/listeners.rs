@@ -25,6 +25,8 @@ fn listener_contract() {
         let rules = Rules::new(vec![HostRule::new("ok.test").unwrap()], vec![], vec![]).unwrap();
         let rows = if tcp {
             let relay = factory.loopback(&rules, 0).unwrap();
+            let live = relay.subscribe();
+            drop(relay.subscribe());
             let url = relay.proxy_url();
             let (user, address) = url
                 .strip_prefix("http://")
@@ -38,16 +40,26 @@ fn listener_contract() {
             let connect = || TcpStream::connect(address).unwrap();
             assert!(ask(connect(), "", "ok.test").contains("407"));
             assert!(ask(connect(), &auth, "deny.test").contains("403"));
+            assert_eq!(live.try_recv().unwrap(), relay.decisions()[0]);
             assert!(ask(connect(), &auth, "ok.test").contains("204"));
+            assert_eq!(live.try_recv().unwrap(), relay.decisions()[1]);
             relay.close()
         } else {
             #[cfg(unix)]
             {
                 let relay = factory.open(&rules).unwrap();
+                let live = relay.subscribe();
                 let connect = || std::os::unix::net::UnixStream::connect(relay.address()).unwrap();
                 assert!(ask(connect(), "", "deny.test").contains("403"));
+                assert_eq!(live.try_recv().unwrap(), relay.decisions()[0]);
                 assert!(ask(connect(), "", "ok.test").contains("204"));
-                relay.close()
+                assert_eq!(live.try_recv().unwrap(), relay.decisions()[1]);
+                let rows = relay.close();
+                assert_eq!(
+                    live.try_recv(),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected)
+                );
+                rows
             }
             #[cfg(not(unix))]
             unreachable!()

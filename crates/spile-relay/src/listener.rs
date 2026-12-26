@@ -62,6 +62,16 @@ impl Relays {
 }
 
 impl Loopback {
+    /// Receive future decisions in record order until close. Drop to unsubscribe.
+    pub fn subscribe(&self) -> Receiver<Decision> {
+        self.shared.subscribe()
+    }
+
+    /// Snapshot of all decisions so far.
+    pub fn decisions(&self) -> Vec<Decision> {
+        self.shared.decisions()
+    }
+
     /// Proxy URL for the child's environment. Contains a session credential.
     pub fn proxy_url(&self) -> String {
         format!("http://spile:{}@{}", self.password, self.address)
