@@ -1,6 +1,6 @@
 # spile-relay
 
-The relay: the machine side of a confined program's network ([ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md)). It carries the program's requests by the rules of [`spile`](../spile/README.md), and depends on it, `tempfile`, and for HTTPS `rustls` on `aws-lc-rs`, `rcgen`, `webpki-roots` and `time`. Unix only: on Windows the crate is empty.
+The relay carries requests under the rules of [`spile`](../spile/README.md). See [ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md). Use `Relays::loopback(&rules, 0)` and pass its sensitive `proxy_url()` to the client for authenticated HTTP proxy access. On Unix callers can also open a private socket.
 
 ## Interface
 

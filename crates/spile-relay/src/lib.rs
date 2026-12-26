@@ -6,24 +6,32 @@
 //! ([`spile::Rules`]); this crate reads and writes the bytes and the sockets. HTTPS goes through as
 //! a tunnel, or inspected when a secret is bound to the host.
 //!
-//! The relay runs on Unix, where its socket is a Unix socket. A system without one has no relay.
+//! Use authenticated loopback TCP or, on Unix, a private Unix socket.
 
 // Every public item is documented: a product that depends on spile reads this API in rustdoc.
 #![warn(missing_docs)]
-#![cfg(unix)]
 
+#[cfg(unix)]
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use spile::{is_public, Decision, Host, Rules, Tunnel, PLAIN_PORT};
+#[cfg(unix)]
 use tempfile::TempDir;
+
+mod listener;
+use listener::Client;
+pub use listener::Loopback;
 
 mod inspect;
 
@@ -32,6 +40,7 @@ pub type Resolver = Arc<dyn Fn(&str) -> io::Result<SocketAddr> + Send + Sync>;
 
 /// The longest path a Unix socket can have on macOS (104 bytes, with its terminator). Longer is
 /// refused, since the socket could not be bound.
+#[cfg(unix)]
 const SOCKET_PATH_LIMIT: usize = 100;
 
 /// The most head of a request the relay reads before it refuses the request.
@@ -48,6 +57,7 @@ const ACCEPT_RETRY: Duration = Duration::from_millis(5);
 
 /// Opens relays on this machine. Each relay's socket is made in a folder of its own under `folder`.
 pub struct Relays {
+    #[cfg(unix)]
     folder: PathBuf,
     prefix: String,
     resolve: Resolver,
@@ -59,7 +69,10 @@ impl Relays {
     /// Relays that connect to a host with the system's own name lookup, and replace placeholders
     /// written as `placeholder_prefix` then the secret's name ([`spile::placeholder`]).
     pub fn new(folder: impl Into<PathBuf>, placeholder_prefix: impl Into<String>) -> Relays {
+        #[cfg(not(unix))]
+        let _ = folder;
         Relays {
+            #[cfg(unix)]
             folder: folder.into(),
             prefix: placeholder_prefix.into(),
             resolve: Arc::new(system_resolver),
@@ -101,6 +114,7 @@ impl Relays {
 
     /// Opens a relay that enforces `rules`, on a Unix socket in a new folder under this one. Fails
     /// with the system's error when it cannot listen.
+    #[cfg(unix)]
     pub fn open(&self, rules: &Rules) -> io::Result<Relay> {
         fs::create_dir_all(&self.folder)?;
         let dir = tempfile::Builder::new()
@@ -114,6 +128,22 @@ impl Relays {
             )));
         }
         let listener = UnixListener::bind(&socket)?;
+        let shared = self.shared(rules, None)?;
+        let worker = {
+            let shared = shared.clone();
+            thread::spawn(move || {
+                accept_until_stopped(move || listener.accept().map(|p| p.0), shared)
+            })
+        };
+        Ok(Relay {
+            _dir: dir,
+            socket,
+            shared,
+            worker: Some(worker),
+        })
+    }
+
+    fn shared(&self, rules: &Rules, authorization: Option<String>) -> io::Result<Arc<Shared>> {
         let roots = inspect::roots(self.roots.as_deref())
             .map_err(|reason| io::Error::other(format!("the roots for HTTPS hosts: {reason}")))?;
         // An authority only when a host has a secret bound to it: nothing else is inspected.
@@ -126,7 +156,8 @@ impl Relays {
         } else {
             None
         };
-        let shared = Arc::new(Shared {
+        Ok(Arc::new(Shared {
+            authorization,
             rules: rules.clone(),
             prefix: self.prefix.clone(),
             resolve: self.resolve.clone(),
@@ -135,17 +166,7 @@ impl Relays {
             stop: AtomicBool::new(false),
             roots: Arc::new(roots),
             authority,
-        });
-        let worker = {
-            let shared = shared.clone();
-            thread::spawn(move || accept_until_stopped(listener, shared))
-        };
-        Ok(Relay {
-            _dir: dir,
-            socket,
-            shared,
-            worker: Some(worker),
-        })
+        }))
     }
 }
 
@@ -157,6 +178,7 @@ fn system_resolver(name: &str) -> io::Result<SocketAddr> {
 
 /// What the listener and its connections share.
 struct Shared {
+    authorization: Option<String>,
     rules: Rules,
     /// What a placeholder starts with: the caller's.
     prefix: String,
@@ -188,6 +210,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// A relay open on a Unix socket. Dropping it closes it, and removes the socket.
+#[cfg(unix)]
 pub struct Relay {
     _dir: TempDir,
     socket: PathBuf,
@@ -195,6 +218,7 @@ pub struct Relay {
     worker: Option<JoinHandle<()>>,
 }
 
+#[cfg(unix)]
 impl Relay {
     /// The Unix socket a program's requests come to.
     pub fn address(&self) -> &Path {
@@ -231,6 +255,7 @@ impl Relay {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Relay {
     fn drop(&mut self) {
         self.stop();
@@ -240,15 +265,15 @@ impl Drop for Relay {
 /// Accepts connections until the relay is stopped, serves each on a thread, and waits for them. The
 /// accept blocks, so a request is taken as soon as it comes; [`Relay::stop`] wakes it with a
 /// connection of its own, which is not served.
-fn accept_until_stopped(listener: UnixListener, shared: Arc<Shared>) {
+fn accept_until_stopped<C: Client>(accept: impl Fn() -> io::Result<C>, shared: Arc<Shared>) {
     let mut served: Vec<JoinHandle<()>> = Vec::new();
     loop {
-        let accepted = listener.accept();
+        let accepted = accept();
         if shared.stop.load(Ordering::SeqCst) {
             break;
         }
         match accepted {
-            Ok((stream, _)) => {
+            Ok(stream) => {
                 let shared = shared.clone();
                 served.push(thread::spawn(move || serve(stream, &shared)));
             }
@@ -265,16 +290,23 @@ fn accept_until_stopped(listener: UnixListener, shared: Arc<Shared>) {
 
 /// Serves one connection: one request, one answer. A request the relay cannot read is answered with
 /// `400` and no decision is taken for it.
-fn serve(mut client: UnixStream, shared: &Shared) {
-    let _ = client.set_nonblocking(false);
-    let _ = client.set_read_timeout(Some(IO_TIMEOUT));
-    let _ = client.set_write_timeout(Some(IO_TIMEOUT));
+fn serve(mut client: impl crate::Client, shared: &Shared) {
+    if client.configure().is_err() {
+        return;
+    }
     let _ = exchange(&mut client, shared);
 }
 
-fn exchange(client: &mut UnixStream, shared: &Shared) -> io::Result<()> {
+fn exchange(client: &mut impl crate::Client, shared: &Shared) -> io::Result<()> {
     let Some((head, rest)) = read_head(client)? else {
         return reply(client, "400 Bad Request", BAD_REQUEST);
+    };
+    let Some(head) = listener::authenticate(head, shared.authorization.as_deref()) else {
+        return reply(
+            client,
+            "407 Proxy Authentication Required",
+            "Proxy authentication required",
+        );
     };
     if let Some((authority, port)) = parse_connect(&head) {
         return tunnel(client, shared, &authority, port, &rest);
@@ -327,7 +359,7 @@ fn exchange(client: &mut UnixStream, shared: &Shared) -> io::Result<()> {
 /// relay makes the TLS connection to the host itself, on port 443 only, with the host's certificate
 /// checked, and replaces the placeholder for a host the secret is bound to.
 fn https_request(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     host: &Host,
     head: &[u8],
@@ -375,7 +407,7 @@ fn https_request(
 /// `200`, and copies bytes both ways without reading them. A refusal is answered as the rules say
 /// and recorded.
 fn tunnel(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     authority: &str,
     port: u16,
@@ -479,7 +511,11 @@ pub(crate) fn refuse(
 }
 
 /// Sends `initial` to the host, then copies bytes both ways until either side ends.
-fn carry(client: &mut UnixStream, mut upstream: TcpStream, initial: &[u8]) -> io::Result<()> {
+fn carry(
+    client: &mut impl crate::Client,
+    mut upstream: TcpStream,
+    initial: &[u8],
+) -> io::Result<()> {
     upstream.write_all(initial)?;
     // Whatever the client sends after its head goes on to the host, until either side ends.
     let mut from_client = client.try_clone()?;
@@ -627,7 +663,7 @@ fn forwardable(head: &[u8]) -> Vec<u8> {
     out
 }
 
-fn reply(client: &mut UnixStream, status: &str, body: &str) -> io::Result<()> {
+fn reply(client: &mut impl crate::Client, status: &str, body: &str) -> io::Result<()> {
     reply_on(client, status, body)
 }
 

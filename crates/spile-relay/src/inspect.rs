@@ -6,7 +6,6 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
-use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 
 use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose};
@@ -110,7 +109,7 @@ fn provider() -> Arc<rustls::crypto::CryptoProvider> {
 /// The one request of a tunnel to `host`, a host with a secret bound to it. The `CONNECT` has been
 /// read and allowed; `rest` is what followed it.
 pub(crate) fn inspect(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     authority: &Authority,
     host: &Host,

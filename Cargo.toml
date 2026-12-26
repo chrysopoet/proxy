@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/spile-cli",
+    "crates/spile-testkit",
     "crates/spile",
     "crates/spile-relay",
     "crates/spile-toml",

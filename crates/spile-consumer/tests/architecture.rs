@@ -15,6 +15,8 @@ fn allowed(crate_name: &str) -> &'static [&'static str] {
         // ADR 8w8w: the format of the network section is an adapter of the core.
         "spile-toml" => &["spile"],
         "spile-consumer" => &[],
+        "spile-cli" => &["spile", "spile-relay", "spile-toml"],
+        "spile-testkit" => &[],
         other => panic!("crate '{other}' has no dependency rule; add one with its ADR"),
     }
 }
@@ -72,7 +74,7 @@ fn every_crate_depends_only_on_its_allowed_crates() {
             "{name} depends on crates its rule does not allow"
         );
     }
-    assert_eq!(crates.len(), 4, "every crate in crates/ must have a rule");
+    assert_eq!(crates.len(), 6, "every crate in crates/ must have a rule");
 }
 
 #[test]

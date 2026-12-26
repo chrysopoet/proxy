@@ -154,6 +154,20 @@ pub fn parse(text: &str) -> Result<NetworkSection, Error> {
     section.check()
 }
 
+/// A command result with no request paths, headers or secret values.
+pub fn report(exit: u8, decisions: &[spile::Decision]) -> serde_json::Value {
+    let rows: Vec<_> = decisions
+        .iter()
+        .map(|d| {
+            serde_json::json!({
+                "host": d.host, "port": d.port, "allowed": d.allowed,
+                "allowed_by": d.allowed_by, "address": d.address, "substitutions": d.substitutions
+            })
+        })
+        .collect();
+    serde_json::json!({"exit":exit, "decisions":rows})
+}
+
 /// The JSON Schema (draft 2020-12) of the network section, as a file of its own. A caller whose
 /// policy holds the section among its own keys puts the two `properties`, `hosts` and `secrets`,
 /// into its own schema. It states every rule [`parse`] checks but one, which a schema cannot: a
