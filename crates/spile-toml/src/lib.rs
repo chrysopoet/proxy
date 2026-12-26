@@ -34,7 +34,9 @@
 use std::fmt;
 
 mod diagnostic;
+mod preview;
 pub use diagnostic::{parse_detailed, take, Diagnostic, Reason};
+pub use preview::{preview, Effect, Match};
 
 use serde::Deserialize;
 use spile::{Host, HostRule, NetworkSection, SecretBinding};

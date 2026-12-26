@@ -20,3 +20,8 @@ check = "test crates/spile-testkit/tests/operations.rs::pinned_request"
 id = "c4"
 text = "Inspection can deny a valid read but cannot widen a grant or leak a diagnostic."
 check = "test crates/spile-testkit/tests/operations.rs::narrow_only"
+
+[[claim]]
+id = "c5"
+text = "Offline replay identifies the effective source line, shadowed matches and newly permitted traced destinations."
+check = "test crates/spile-toml/tests/preview.rs::replay"
