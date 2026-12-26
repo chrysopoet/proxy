@@ -8,6 +8,67 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Id(pub u64, pub u64);
 
+/// Redacted events for the host's append-only operation journal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Event {
+    /// Persist before taking any external action.
+    Attempted(Id),
+    /// Final disposition, including refusal or uncertainty.
+    Finished(Receipt),
+}
+
+/// A single writer for a run. Rebuild from the complete saved journal on resume.
+#[derive(Default)]
+pub struct Journal {
+    events: Vec<Event>,
+}
+
+impl Journal {
+    /// Recover without executing any operation. Orphan attempts remain uncertain.
+    pub fn resume(events: Vec<Event>) -> Self {
+        Self { events }
+    }
+
+    /// No attempted external operation can be treated as a pure computation.
+    pub fn reusable_as_pure(&self) -> bool {
+        self.events.is_empty()
+    }
+
+    /// Look up the original result. Incomplete or inconsistent records fail closed.
+    pub fn outcome(&self, id: Id) -> Option<Outcome> {
+        let mut matching = self.events.iter().filter(|event| match event {
+            Event::Attempted(key) => *key == id,
+            Event::Finished(receipt) => receipt.id == id,
+        });
+        match (matching.next()?, matching.next(), matching.next()) {
+            (Event::Attempted(_), Some(Event::Finished(r)), None) => Some(r.outcome),
+            _ => Some(Outcome::Indeterminate),
+        }
+    }
+
+    /// Append durably before dispatch. A previously attempted ID is never dispatched again.
+    pub fn once(
+        &mut self,
+        id: Id,
+        lookup: Lookup,
+        host: &Host,
+        path: &str,
+        mut persist: impl FnMut(Event) -> io::Result<()>,
+    ) -> io::Result<Receipt> {
+        if let Some(outcome) = self.outcome(id) {
+            return Ok(Receipt { id, outcome });
+        }
+        let start = Event::Attempted(id);
+        self.events.push(start);
+        persist(start)?;
+        let result = lookup.head(id, host, path);
+        let end = Event::Finished(result);
+        persist(end)?;
+        self.events.push(end);
+        Ok(result)
+    }
+}
+
 /// Only a final HTTP status or a bounded failure is observable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Outcome {

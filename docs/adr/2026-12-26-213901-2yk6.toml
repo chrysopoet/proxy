@@ -5,3 +5,8 @@ needs = ["chrysopoet/spile/d4ka"]
 id = "c1"
 text = "A composed lookup identifies the operation, contacts only the granted origin and returns no credential."
 check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
+
+[[claim]]
+id = "c2"
+text = "An attempted read with no final response prevents pure reuse and is never dispatched on resume."
+check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"

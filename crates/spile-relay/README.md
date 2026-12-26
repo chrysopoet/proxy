@@ -1,5 +1,7 @@
 # spile-relay
 
+Use one `operation::Journal` writer per run for replayable reads. Pass a durable append callback to `once` and restore the complete event list with `resume`. An interrupted attempt returns `Indeterminate` on replay. Keep the scope and operation numbers unique and stable across restarts.
+
 For a composed metadata read, the trusted host calls `Relays::lookup` with an exact host and binding. Call `head` once with a scoped ID, host and path. Only an HTTPS status or a bounded failure is returned. Redirects are terminal. The testkit's `composed_lookup` fixture exercises this without an orchestration runtime.
 
 Both listeners expose `subscribe()` for future decisions in record order. Each receiver has its own unbounded queue. Drain it continuously or drop it when finished. Use `decisions()` for a snapshot and `close()` for the final record.

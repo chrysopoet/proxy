@@ -1,6 +1,6 @@
 //! Public local fixture for direct and composed reads.
 use spile::{Host, HostRule, Rules, Secret, SecretBinding};
-use spile_relay::operation::{Id, Outcome};
+use spile_relay::operation::{Event, Id, Journal, Outcome};
 use spile_relay::Relays;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -9,6 +9,42 @@ use std::thread;
 
 fn host(name: &str) -> Host {
     Host::new(name).unwrap()
+}
+
+#[test]
+fn disconnect_and_resume() {
+    let (factory, forbidden, worker) = fixture("");
+    let grant = || factory.lookup(&rules(), host("ok.test"), "TOKEN").unwrap();
+    let mut journal = Journal::default();
+    let mut saved = Vec::new();
+    let id = Id(2, 1);
+    let target = host("ok.test");
+    let result = journal
+        .once(id, grant(), &target, "/once", |event| {
+            saved.push(event);
+            Ok(())
+        })
+        .unwrap();
+    assert!(worker.join().unwrap().contains("HEAD /once"));
+    assert_eq!(result.outcome, Outcome::Indeterminate);
+    assert_eq!(saved, [Event::Attempted(id), Event::Finished(result)]);
+    for len in [1, 2] {
+        let mut resumed = Journal::resume(saved[..len].to_vec());
+        assert!(!resumed.reusable_as_pure());
+        let replay = resumed
+            .once(id, grant(), &target, "/once", |_| panic!("retried"))
+            .unwrap();
+        assert_eq!(replay, result);
+    }
+    let denied = journal
+        .once(Id(2, 2), grant(), &host("other.test"), "/", |event| {
+            saved.push(event);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(denied.outcome, Outcome::Denied);
+    assert!(forbidden.accept().is_err());
+    assert!(!format!("{saved:?}").contains("dummy-value"));
 }
 
 fn rules() -> Rules {
