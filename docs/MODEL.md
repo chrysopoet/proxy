@@ -17,7 +17,6 @@ No goal recorded.
 
 ### Next
 
-- `chrysopoet/spile/record-stream` The record as a stream · ready
 - `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · ready
 
 ### Later
@@ -29,7 +28,7 @@ No goal recorded.
 - `chrysopoet/spile/request-grants` Check endpoint, client and request before releasing a credential
 - `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation · after `chrysopoet/spile/request-grants`
 - `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule · after `chrysopoet/spile/request-grants`
-- `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail · after `chrysopoet/spile/record-stream`
+- `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail
 - `chrysopoet/spile/destination-scope` Keep every relay hop inside the operation grant · after `chrysopoet/spile/compounder-execution`
 
 ## Open questions
