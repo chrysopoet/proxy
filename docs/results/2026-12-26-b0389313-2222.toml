@@ -1,0 +1,10 @@
+commit = "b03893133db5de9c2cc1936848665af59c88dd98"
+date = 2026-12-26
+
+[[result]]
+check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/git.rs::git_headers"
+verdict = "pass"

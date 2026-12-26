@@ -24,16 +24,6 @@ namespace = "chrysopoet/spile"
 
 # --------------------------------------------------------------- next
 
-[[item]]
-id = "chrysopoet/spile/comparison"
-horizon = "next"
-title = "The comparison with each alternative that can run alone"
-adr = ["chrysopoet/spile/d4ka"]
-category = "experiment"
-design = '''
-The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
-'''
-
 # ---- later
 
 [[item]]

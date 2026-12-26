@@ -15,10 +15,6 @@ No goal recorded.
 
 ## Plan
 
-### Next
-
-- `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · ready
-
 ### Later
 
 - `chrysopoet/spile/relay-windows` The relay on Windows
