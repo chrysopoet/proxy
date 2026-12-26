@@ -23,9 +23,8 @@ No goal recorded.
 
 - `chrysopoet/spile/git-token-check` Check how git sends a token so the relay can replace its placeholder
 - `chrysopoet/spile/relay-windows` The relay on Windows
-- `chrysopoet/spile/request-grants` Check endpoint, client and request before releasing a credential
-- `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation · after `chrysopoet/spile/request-grants`
-- `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule · after `chrysopoet/spile/request-grants`
+- `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation
+- `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule
 - `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail
 - `chrysopoet/spile/destination-scope` Keep every relay hop inside the operation grant
 
