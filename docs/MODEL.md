@@ -11,16 +11,14 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-- **Current** · `chrysopoet/spile/policy-command` Run programs under an explicit egress policy from the CLI
-  - [ ] `chrysopoet/spile/zq9g/c1` CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes.
+No goal recorded.
 
 ## Plan
 
 ### Next
 
-- `chrysopoet/spile/command` The command: spile run, with its schema and help · ready
 - `chrysopoet/spile/record-stream` The record as a stream · ready
-- `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · after `chrysopoet/spile/command`
+- `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · ready
 
 ### Later
 

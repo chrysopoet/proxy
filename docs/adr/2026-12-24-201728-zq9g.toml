@@ -1,5 +1,6 @@
 area = "quality"
 
 [[claim]]
+check = "test crates/spile-cli/tests/command.rs::command_contract"
 id = "c1"
 text = "CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes."

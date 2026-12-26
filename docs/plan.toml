@@ -22,22 +22,7 @@ namespace = "chrysopoet/spile"
 
 # ---- goals
 
-[[goal]]
-id = "chrysopoet/spile/policy-command"
-title = "Run programs under an explicit egress policy from the CLI"
-adr = "chrysopoet/spile/zq9g"
-
 # --------------------------------------------------------------- next
-
-[[item]]
-id = "chrysopoet/spile/command"
-horizon = "next"
-title = "The command: spile run, with its schema and help"
-adr = ["chrysopoet/spile/d4ka", "chrysopoet/spile/8w8w"]
-delivers = ["chrysopoet/spile/zq9g/c1"]
-design = '''
-`spile run --policy FILE [--port N] [--json] -- PROGRAM [ARGS...]`, in a `spile-cli` crate, with spile's own placeholder form. The policy file is the network section alone, read with `spile_toml::parse`, and `schema` prints `spile_toml::schema` under input. Each secret's value comes from an environment variable that the policy names: the secret's `name`, unless the section gains a key for it, which changes ADR 8w8w. With a second listener, `spile-testkit` holds both to the relay's contract, with a fake upstream that refuses, hangs or returns a bad certificate. Done when its end-to-end tests cover its exit codes, its standard output and its `--json` shape.
-'''
 
 [[item]]
 id = "chrysopoet/spile/record-stream"
@@ -52,7 +37,6 @@ A caller reads crossings as they happen, so a long session can be watched. `Rela
 id = "chrysopoet/spile/comparison"
 horizon = "next"
 title = "The comparison with each alternative that can run alone"
-after = ["chrysopoet/spile/command"]
 adr = ["chrysopoet/spile/d4ka"]
 design = '''
 The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
