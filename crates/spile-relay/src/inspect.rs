@@ -6,7 +6,6 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
-use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 
 use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose};
@@ -103,14 +102,14 @@ pub(crate) fn roots(pem: Option<&str>) -> Result<RootCertStore, String> {
 
 /// The cryptography of both connections: rustls's `aws-lc-rs` provider, whose key exchange offers
 /// the post-quantum hybrid X25519MLKEM768 first.
-fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+pub(super) fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 
 /// The one request of a tunnel to `host`, a host with a secret bound to it. The `CONNECT` has been
 /// read and allowed; `rest` is what followed it.
 pub(crate) fn inspect(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     authority: &Authority,
     host: &Host,
@@ -248,9 +247,7 @@ pub(crate) fn forward_https(
             return reply_on(to, "502 Bad Gateway", "{\"code\":\"upstream_certificate\"}");
         }
     }
-    let (head, substitutions) = shared
-        .rules
-        .substitute(&shared.prefix, host, &forwardable(head));
+    let (head, substitutions) = shared.substitute(host, &forwardable(head));
     decision.substitutions = substitutions;
     shared.record(decision);
     host_stream.write_all(&head)?;

@@ -2,7 +2,7 @@
 
 spile is an egress relay for a confined program. It lets the program reach only the hosts a policy allows, puts secrets into its requests where the program holds only placeholders, and keeps a record of each crossing that never holds a secret.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family; the interface may still change. Built so far: the network rules, the network section's format and the relay. The command is not built yet.
+Part of the [chrysopoet](https://github.com/chrysopoet) family. The interface may still change.
 
 Stage: incubating.
 
@@ -28,7 +28,7 @@ You need:
 
 - Rust 1.89 or later.
 - `cmake`, which the TLS library uses to build its C code.
-- Unix for the relay. On Windows the relay crate is empty, and the rules build.
+- A client that supports an authenticated HTTP proxy for the command. Unix sockets remain available to library callers on Unix.
 
 macOS is the system verified in behaviour.
 
@@ -91,6 +91,22 @@ Start with an empty file to allow nothing. The two arrays in `spile_toml::schema
 
 Use `parse_detailed(text)` for a file and `take(&mut table)` to extract a section alongside other settings. On refusal, fix the reported path (for example `secrets[0].hosts[1]`) and retry with the same table. Only text can supply byte ranges. When you own the table, use `let (settings, network) = spile_toml::split(table);` to validate your settings first, then call `network.validate()`.
 
+### Run a program
+
+Save `hosts = ["api.example.org"]` in `network.toml`. An empty file denies every host.
+
+```sh
+cargo build -p spile-cli
+target/debug/spile schema
+target/debug/spile run --policy network.toml --json -- curl https://api.example.org/
+```
+
+Spile sets the child's HTTP and HTTPS proxy variables to a loopback URL with a per-run password. Treat that URL as sensitive. Use `--port N` to select a port. A cooperating client must use the proxy. Use a sandbox to prevent direct connections.
+
+Set each secret in the parent environment under its policy name. The child sees `SPILE_PLACEHOLDER_` followed by that name. For inspected hosts Spile supplies its temporary CA through `SPILE_CA` and common TLS environment variables. Clients that replace their default roots may need a combined trust bundle for uninspected hosts.
+
+By default the child's stdout is unchanged and decisions go to stderr. With `--json`, child output goes to stderr and stdout holds one object with `exit` and `decisions`. Setup errors include `error`. Spile returns the child status, 2 for invalid arguments or policy, or 1 for launch or relay failure. A denied request is recorded even if the child returns success.
+
 ### Try a local relay on Unix
 
 Run `cargo test -p spile-consumer --test consumer a_relay` for the [complete example](crates/spile-consumer/tests/consumer.rs). It uses a temporary directory, refuses a request locally and repeats with a fresh socket.
@@ -101,7 +117,7 @@ Run `cargo test -p spile-consumer --test consumer a_relay` for the [complete exa
 
 ## Explore further
 
-- **Library docs:** `cargo doc --no-deps --open` in the clone. The command, with `--help` and `schema`, is not built; it is the item `command` of [docs/plan.toml](docs/plan.toml).
+- **Library docs:** `cargo doc --no-deps --open` in the clone. For command help run `spile --help`.
 - **Decisions:** [`docs/adr/`](docs/adr/), starting with [ADR d4ka](docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md).
 - **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, [`spile-toml`](crates/spile-toml/README.md) the network section in TOML, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
 

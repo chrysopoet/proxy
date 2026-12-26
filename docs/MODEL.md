@@ -11,28 +11,13 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-- **Current** · `chrysopoet/spile/policy-command` Run programs under an explicit egress policy from the CLI
-  - [ ] `chrysopoet/spile/zq9g/c1` CLI fixtures cover allowed and denied destinations, malformed policy and consistency between help, schema and exit codes.
+No goal recorded.
 
 ## Plan
 
-### Next
-
-- `chrysopoet/spile/command` The command: spile run, with its schema and help · ready
-- `chrysopoet/spile/record-stream` The record as a stream · ready
-- `chrysopoet/spile/comparison` The comparison with each alternative that can run alone · after `chrysopoet/spile/command`
-
 ### Later
 
-- `chrysopoet/spile/compounder-execution` Keep composed external lookups within egress grants
-- `chrysopoet/spile/crossing-outcome` Make attempted boundary crossings visible to replay and reuse checks
-- `chrysopoet/spile/git-token-check` Check how git sends a token so the relay can replace its placeholder
 - `chrysopoet/spile/relay-windows` The relay on Windows
-- `chrysopoet/spile/request-grants` Check endpoint, client and request before releasing a credential
-- `chrysopoet/spile/relay-inspection` Test an optional request inspection step after grant validation · after `chrysopoet/spile/request-grants`
-- `chrysopoet/spile/rule-preview` Explain the effect of a proposed relay rule · after `chrysopoet/spile/request-grants`
-- `chrysopoet/spile/proxy-trace` Relay through a corporate proxy with a redacted audit trail · after `chrysopoet/spile/record-stream`
-- `chrysopoet/spile/destination-scope` Keep every relay hop inside the operation grant · after `chrysopoet/spile/compounder-execution`
 
 ## Open questions
 
@@ -46,3 +31,5 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
   > ### The format
 - [`chrysopoet/spile/zq9g` Run programs under an explicit egress policy from the CLI](adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md#decision)
   > Exercise the command through the same policy and result contract as the library.
+- [`chrysopoet/spile/2yk6` Authorize composed lookups at the relay boundary](adr/2026-12-26-213901-2yk6-authorize-composed-lookups-at-the-relay-boundary.md#decision)
+  > Offer a one-shot HTTPS metadata lookup from the relay library. The trusted caller supplies rules, an exact host and the name of a bound credential. The adapter checks both grants before opening a connection, verifies TLS and issues a HEAD…

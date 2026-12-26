@@ -1,0 +1,6 @@
+commit = "c98d58df7243706f3b8f7d75daaaf1264c3d6007"
+date = 2026-12-26
+
+[[result]]
+check = "test crates/spile-cli/tests/command.rs::command_contract"
+verdict = "pass"

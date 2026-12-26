@@ -1,0 +1,26 @@
+commit = "1b15a7157e907c05edbf9a9403d1d118a7f76f83"
+date = 2026-12-26
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::pinned_request"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::narrow_only"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-toml/tests/preview.rs::replay"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::destination_scope"
+verdict = "pass"

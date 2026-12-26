@@ -1,0 +1,41 @@
+spec = 1
+measurement = "spile-balanced-egress"
+command = ["python3", "-B", "measurements/comparison/trial.py", "{proxy}", "{first}"]
+group = "{proxy}"
+timeout = "30s"
+repeat = 3
+order = "interleaved"
+
+[conditions]
+item = "chrysopoet/spile/comparison"
+task = "loopback-head-v1"
+credential = "synthetic"
+[grid]
+proxy = ["spile", "squid", "mitmdump"]
+first = ["direct", "proxy"]
+
+[[observe]]
+name = "refused"
+kind = "flag"
+pointer = "/refused"
+
+[[observe]]
+name = "client_has_value"
+kind = "flag"
+pointer = "/client_has_value"
+
+[[observe]]
+name = "allowed_received_value"
+kind = "flag"
+pointer = "/allowed_received_value"
+
+[[observe]]
+name = "denied_received_value"
+kind = "flag"
+pointer = "/denied_received_value"
+
+[[observe]]
+name = "added_us"
+unit = "us"
+better = "lower"
+pointer = "/added_us"

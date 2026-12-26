@@ -34,7 +34,9 @@
 use std::fmt;
 
 mod diagnostic;
+mod preview;
 pub use diagnostic::{parse_detailed, take, Diagnostic, Reason};
+pub use preview::{preview, Effect, Match};
 
 use serde::Deserialize;
 use spile::{Host, HostRule, NetworkSection, SecretBinding};
@@ -152,6 +154,20 @@ pub fn parse(text: &str) -> Result<NetworkSection, Error> {
     let section: Section =
         toml::from_str(text).map_err(|error| Error::Syntax(error.to_string()))?;
     section.check()
+}
+
+/// A command result with no request paths, headers or secret values.
+pub fn report(exit: u8, decisions: &[spile::Decision]) -> serde_json::Value {
+    let rows: Vec<_> = decisions
+        .iter()
+        .map(|d| {
+            serde_json::json!({
+                "host": d.host, "port": d.port, "allowed": d.allowed,
+                "allowed_by": d.allowed_by, "address": d.address, "substitutions": d.substitutions
+            })
+        })
+        .collect();
+    serde_json::json!({"exit":exit, "decisions":rows})
 }
 
 /// The JSON Schema (draft 2020-12) of the network section, as a file of its own. A caller whose

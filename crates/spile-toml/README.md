@@ -1,5 +1,7 @@
 # spile-toml
 
+Call `preview(proposed_text, &decisions)` to replay the host policy offline. Each effect reports the winning line and shadowed matches, the observed decision and proposed permission. New permissions cover only traced destinations. A known private address or blocked port stays blocked. No DNS, credential lookup or policy write occurs.
+
 The network section of a policy in TOML: read, checked into the core's `NetworkSection`, and described by its JSON Schema ([ADR 8w8w](../../docs/adr/2026-12-14-142318-8w8w-the-network-section-its-format-and-a-parser-that-takes-it-fr.md)). It depends on the core [`spile`](../spile/README.md), `toml`, `serde` and `serde_json`, and on no other spile crate.
 
 ## The section

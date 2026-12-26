@@ -1,6 +1,24 @@
 # spile-relay
 
-The relay: the machine side of a confined program's network ([ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md)). It carries the program's requests by the rules of [`spile`](../spile/README.md), and depends on it, `tempfile`, and for HTTPS `rustls` on `aws-lc-rs`, `rcgen`, `webpki-roots` and `time`. Unix only: on Windows the crate is empty.
+For Git HTTPS, give Git a placeholder as the entire Basic password. Spile decodes the header and replaces only an exact password for a bound host. A Bearer placeholder in a host-scoped `http.extraHeader` also works when the provider accepts Bearer. Use TLS and keep real tokens out of URLs and configuration.
+
+The local `git_headers` fixture uses disposable credentials and a synthetic Git origin. [GitHub](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) and [GitLab](https://docs.gitlab.com/user/profile/personal_access_tokens/) document tokens as passwords. [Azure Pipelines](https://learn.microsoft.com/azure/devops/pipelines/repos/azure-repos-git) documents a Bearer header for its job token. No live provider login was tested.
+
+`Relays::via_proxy` requires an HTTP CONNECT proxy for all upstream connections. Supply a trusted proxy address and optional Basic credentials as a `Secret` containing `user:password`. Use a protected link to the proxy because CONNECT authentication is plaintext. The proxy must accept numeric targets. Origin TLS still verifies the original host. The audit receiver correlates starts and outcomes by tunnel number and, for composed reads, operation ID. A failed tunnel has no direct fallback.
+
+For versioned policy, consume a lookup with `scope(revision)`. Request a fresh `hop` with the current revision, host and port for every explicit redirect or retry. No redirect is automatic. Call `revoke` before replacing a policy. It invalidates outstanding hops and waits for a credential write already in progress. A new revision needs a new scope.
+
+`Grant::inspect` supplies only the approved host and path to an optional inspector. Return `Ok(false)` to deny or an error to signal unavailability. Both prevent dispatch. The returned `Inspection` code omits the inspector's error text. A pass still requires the original grant at dispatch.
+
+Use `Lookup::pin` to bind a credentialed HEAD operation to an exact path and SHA-256 digest of a trusted program. The supervising host must identify the actual client and supply its executable file handle. The grant checks that handle and the current file at the pinned path. This library API cannot authenticate an arbitrary proxy peer. Never accept a client-supplied identity as evidence.
+
+Use one `operation::Journal` writer per run for replayable reads. Pass a durable append callback to `once` and restore the complete event list with `resume`. An interrupted attempt returns `Indeterminate` on replay. Keep the scope and operation numbers unique and stable across restarts.
+
+For a composed metadata read, the trusted host calls `Relays::lookup` with an exact host and binding. Call `head` once with a scoped ID, host and path. Only an HTTPS status or a bounded failure is returned. Redirects are terminal. The testkit's `composed_lookup` fixture exercises this without an orchestration runtime.
+
+Both listeners expose `subscribe()` for future decisions in record order. Each receiver has its own unbounded queue. Drain it continuously or drop it when finished. Use `decisions()` for a snapshot and `close()` for the final record.
+
+The relay carries requests under the rules of [`spile`](../spile/README.md). See [ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md). Use `Relays::loopback(&rules, 0)` and pass its sensitive `proxy_url()` to the client for authenticated HTTP proxy access. On Unix callers can also open a private socket.
 
 ## Interface
 

@@ -946,6 +946,17 @@ name = "spile"
 version = "0.1.0"
 
 [[package]]
+name = "spile-cli"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "spile",
+ "spile-relay",
+ "spile-toml",
+ "tempfile",
+]
+
+[[package]]
 name = "spile-consumer"
 version = "0.1.0"
 dependencies = [
@@ -960,6 +971,9 @@ dependencies = [
 name = "spile-relay"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "getrandom 0.3.4",
  "rcgen",
  "rustls",
  "rustls-pki-types",
@@ -968,6 +982,18 @@ dependencies = [
  "tempfile",
  "time",
  "webpki-roots",
+]
+
+[[package]]
+name = "spile-testkit"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "rcgen",
+ "rustls",
+ "spile",
+ "spile-relay",
+ "tempfile",
 ]
 
 [[package]]

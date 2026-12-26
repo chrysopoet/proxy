@@ -1,1 +1,11 @@
 area = "product"
+
+[[claim]]
+id = "c1"
+text = "Unix and loopback clients can subscribe to allowed and denied decisions before closing the relay, in snapshot order."
+check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
+
+[[claim]]
+id = "c2"
+text = "A local Git client sends a Basic password or a Bearer placeholder through the relay and only the bound origin receives the value."
+check = "test crates/spile-testkit/tests/git.rs::git_headers"

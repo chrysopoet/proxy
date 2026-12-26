@@ -1,0 +1,10 @@
+commit = "cbdcf230cf974c2c960671c1754c2888ead7fa86"
+date = 2026-12-26
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
+verdict = "pass"
+
+[[result]]
+check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
+verdict = "pass"

@@ -1,0 +1,6 @@
+commit = "af842261f79373ba134e6a6d4ef54fbedb3cafb3"
+date = 2026-12-26
+
+[[result]]
+check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
+verdict = "pass"

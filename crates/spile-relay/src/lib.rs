@@ -6,32 +6,46 @@
 //! ([`spile::Rules`]); this crate reads and writes the bytes and the sockets. HTTPS goes through as
 //! a tunnel, or inspected when a secret is bound to the host.
 //!
-//! The relay runs on Unix, where its socket is a Unix socket. A system without one has no relay.
+//! Use authenticated loopback TCP or, on Unix, a private Unix socket.
 
 // Every public item is documented: a product that depends on spile reads this API in rustdoc.
 #![warn(missing_docs)]
-#![cfg(unix)]
 
+#[cfg(unix)]
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use spile::{is_public, Decision, Host, Rules, Tunnel, PLAIN_PORT};
+#[cfg(unix)]
 use tempfile::TempDir;
 
+mod listener;
+mod proxy;
+use listener::Client;
+pub use listener::Loopback;
+pub use proxy::{ProxyEvent, ProxyState};
+
 mod inspect;
+pub mod operation;
+mod token;
 
 /// How a host name becomes an address to connect to, given as `host:port`.
 pub type Resolver = Arc<dyn Fn(&str) -> io::Result<SocketAddr> + Send + Sync>;
 
 /// The longest path a Unix socket can have on macOS (104 bytes, with its terminator). Longer is
 /// refused, since the socket could not be bound.
+#[cfg(unix)]
 const SOCKET_PATH_LIMIT: usize = 100;
 
 /// The most head of a request the relay reads before it refuses the request.
@@ -48,10 +62,12 @@ const ACCEPT_RETRY: Duration = Duration::from_millis(5);
 
 /// Opens relays on this machine. Each relay's socket is made in a folder of its own under `folder`.
 pub struct Relays {
+    #[cfg(unix)]
     folder: PathBuf,
     prefix: String,
     resolve: Resolver,
     roots: Option<String>,
+    proxy: Option<Arc<proxy::Proxy>>,
     check_addresses: bool,
 }
 
@@ -59,11 +75,15 @@ impl Relays {
     /// Relays that connect to a host with the system's own name lookup, and replace placeholders
     /// written as `placeholder_prefix` then the secret's name ([`spile::placeholder`]).
     pub fn new(folder: impl Into<PathBuf>, placeholder_prefix: impl Into<String>) -> Relays {
+        #[cfg(not(unix))]
+        let _ = folder;
         Relays {
+            #[cfg(unix)]
             folder: folder.into(),
             prefix: placeholder_prefix.into(),
             resolve: Arc::new(system_resolver),
             roots: None,
+            proxy: None,
             check_addresses: true,
         }
     }
@@ -101,6 +121,7 @@ impl Relays {
 
     /// Opens a relay that enforces `rules`, on a Unix socket in a new folder under this one. Fails
     /// with the system's error when it cannot listen.
+    #[cfg(unix)]
     pub fn open(&self, rules: &Rules) -> io::Result<Relay> {
         fs::create_dir_all(&self.folder)?;
         let dir = tempfile::Builder::new()
@@ -114,6 +135,22 @@ impl Relays {
             )));
         }
         let listener = UnixListener::bind(&socket)?;
+        let shared = self.shared(rules, None)?;
+        let worker = {
+            let shared = shared.clone();
+            thread::spawn(move || {
+                accept_until_stopped(move || listener.accept().map(|p| p.0), shared)
+            })
+        };
+        Ok(Relay {
+            _dir: dir,
+            socket,
+            shared,
+            worker: Some(worker),
+        })
+    }
+
+    fn shared(&self, rules: &Rules, authorization: Option<String>) -> io::Result<Arc<Shared>> {
         let roots = inspect::roots(self.roots.as_deref())
             .map_err(|reason| io::Error::other(format!("the roots for HTTPS hosts: {reason}")))?;
         // An authority only when a host has a secret bound to it: nothing else is inspected.
@@ -126,26 +163,18 @@ impl Relays {
         } else {
             None
         };
-        let shared = Arc::new(Shared {
+        Ok(Arc::new(Shared {
+            authorization,
+            proxy: self.proxy.clone(),
             rules: rules.clone(),
             prefix: self.prefix.clone(),
             resolve: self.resolve.clone(),
             check_addresses: self.check_addresses,
-            decisions: Mutex::new(Vec::new()),
+            decisions: Mutex::new(Record::default()),
             stop: AtomicBool::new(false),
             roots: Arc::new(roots),
             authority,
-        });
-        let worker = {
-            let shared = shared.clone();
-            thread::spawn(move || accept_until_stopped(listener, shared))
-        };
-        Ok(Relay {
-            _dir: dir,
-            socket,
-            shared,
-            worker: Some(worker),
-        })
+        }))
     }
 }
 
@@ -157,13 +186,15 @@ fn system_resolver(name: &str) -> io::Result<SocketAddr> {
 
 /// What the listener and its connections share.
 struct Shared {
+    proxy: Option<Arc<proxy::Proxy>>,
+    authorization: Option<String>,
     rules: Rules,
     /// What a placeholder starts with: the caller's.
     prefix: String,
     resolve: Resolver,
     /// Whether a name's address must be public. Off only for a stand-in in a test.
     check_addresses: bool,
-    decisions: Mutex<Vec<Decision>>,
+    decisions: Mutex<Record>,
     stop: AtomicBool,
     /// The roots an inspected host's certificate is checked against.
     roots: Arc<rustls::RootCertStore>,
@@ -171,13 +202,29 @@ struct Shared {
     authority: Option<inspect::Authority>,
 }
 
+#[derive(Default)]
+struct Record {
+    rows: Vec<Decision>,
+    watchers: Vec<Sender<Decision>>,
+}
+
 impl Shared {
     fn record(&self, decision: Decision) {
-        lock(&self.decisions).push(decision);
+        let mut record = lock(&self.decisions);
+        record
+            .watchers
+            .retain(|tx| tx.send(decision.clone()).is_ok());
+        record.rows.push(decision);
+    }
+
+    fn subscribe(&self) -> Receiver<Decision> {
+        let (tx, rx) = channel();
+        lock(&self.decisions).watchers.push(tx);
+        rx
     }
 
     fn decisions(&self) -> Vec<Decision> {
-        lock(&self.decisions).clone()
+        lock(&self.decisions).rows.clone()
     }
 }
 
@@ -188,6 +235,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// A relay open on a Unix socket. Dropping it closes it, and removes the socket.
+#[cfg(unix)]
 pub struct Relay {
     _dir: TempDir,
     socket: PathBuf,
@@ -195,7 +243,13 @@ pub struct Relay {
     worker: Option<JoinHandle<()>>,
 }
 
+#[cfg(unix)]
 impl Relay {
+    /// Receive future decisions in record order until close. Drop to unsubscribe.
+    pub fn subscribe(&self) -> Receiver<Decision> {
+        self.shared.subscribe()
+    }
+
     /// The Unix socket a program's requests come to.
     pub fn address(&self) -> &Path {
         &self.socket
@@ -231,6 +285,7 @@ impl Relay {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Relay {
     fn drop(&mut self) {
         self.stop();
@@ -240,15 +295,15 @@ impl Drop for Relay {
 /// Accepts connections until the relay is stopped, serves each on a thread, and waits for them. The
 /// accept blocks, so a request is taken as soon as it comes; [`Relay::stop`] wakes it with a
 /// connection of its own, which is not served.
-fn accept_until_stopped(listener: UnixListener, shared: Arc<Shared>) {
+fn accept_until_stopped<C: Client>(accept: impl Fn() -> io::Result<C>, shared: Arc<Shared>) {
     let mut served: Vec<JoinHandle<()>> = Vec::new();
     loop {
-        let accepted = listener.accept();
+        let accepted = accept();
         if shared.stop.load(Ordering::SeqCst) {
             break;
         }
         match accepted {
-            Ok((stream, _)) => {
+            Ok(stream) => {
                 let shared = shared.clone();
                 served.push(thread::spawn(move || serve(stream, &shared)));
             }
@@ -265,16 +320,23 @@ fn accept_until_stopped(listener: UnixListener, shared: Arc<Shared>) {
 
 /// Serves one connection: one request, one answer. A request the relay cannot read is answered with
 /// `400` and no decision is taken for it.
-fn serve(mut client: UnixStream, shared: &Shared) {
-    let _ = client.set_nonblocking(false);
-    let _ = client.set_read_timeout(Some(IO_TIMEOUT));
-    let _ = client.set_write_timeout(Some(IO_TIMEOUT));
+fn serve(mut client: impl crate::Client, shared: &Shared) {
+    if client.configure().is_err() {
+        return;
+    }
     let _ = exchange(&mut client, shared);
 }
 
-fn exchange(client: &mut UnixStream, shared: &Shared) -> io::Result<()> {
+fn exchange(client: &mut impl crate::Client, shared: &Shared) -> io::Result<()> {
     let Some((head, rest)) = read_head(client)? else {
         return reply(client, "400 Bad Request", BAD_REQUEST);
+    };
+    let Some(head) = listener::authenticate(head, shared.authorization.as_deref()) else {
+        return client.write_all(
+            b"HTTP/1.1 407 Proxy Authentication Required\r\n\
+              Proxy-Authenticate: Basic realm=\"spile\"\r\n\
+              Connection: close\r\nContent-Length: 0\r\n\r\n",
+        );
     };
     if let Some((authority, port)) = parse_connect(&head) {
         return tunnel(client, shared, &authority, port, &rest);
@@ -306,7 +368,7 @@ fn exchange(client: &mut UnixStream, shared: &Shared) -> io::Result<()> {
         return reply(client, "403 Forbidden", &shared.rules.denied_body(&host));
     }
     let head = origin_form(&head, &parsed);
-    let (head, substitutions) = shared.rules.substitute(&shared.prefix, &host, &head);
+    let (head, substitutions) = shared.substitute(&host, &head);
     decision.substitutions = substitutions;
 
     let address = format!("{}:{port}", host.as_str());
@@ -327,7 +389,7 @@ fn exchange(client: &mut UnixStream, shared: &Shared) -> io::Result<()> {
 /// relay makes the TLS connection to the host itself, on port 443 only, with the host's certificate
 /// checked, and replaces the placeholder for a host the secret is bound to.
 fn https_request(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     host: &Host,
     head: &[u8],
@@ -375,7 +437,7 @@ fn https_request(
 /// `200`, and copies bytes both ways without reading them. A refusal is answered as the rules say
 /// and recorded.
 fn tunnel(
-    client: &mut UnixStream,
+    client: &mut impl crate::Client,
     shared: &Shared,
     authority: &str,
     port: u16,
@@ -441,9 +503,23 @@ pub(crate) fn connect_public(
     shared: &Shared,
     address: &str,
 ) -> Result<(TcpStream, IpAddr), Refusal> {
+    route(shared, address, None)
+}
+
+fn route(
+    shared: &Shared,
+    address: &str,
+    id: Option<operation::Id>,
+) -> Result<(TcpStream, IpAddr), Refusal> {
     let upstream_address = (shared.resolve)(address).map_err(|_| Refusal::Unreachable)?;
     if shared.check_addresses && !is_public(upstream_address.ip()) {
         return Err(Refusal::Private(upstream_address.ip()));
+    }
+    if let Some(proxy) = &shared.proxy {
+        return proxy
+            .connect(upstream_address, id)
+            .map(|stream| (stream, upstream_address.ip()))
+            .map_err(|_| Refusal::Unreachable);
     }
     let stream = TcpStream::connect_timeout(&upstream_address, CONNECT_TIMEOUT)
         .map_err(|_| Refusal::Unreachable)?;
@@ -479,7 +555,11 @@ pub(crate) fn refuse(
 }
 
 /// Sends `initial` to the host, then copies bytes both ways until either side ends.
-fn carry(client: &mut UnixStream, mut upstream: TcpStream, initial: &[u8]) -> io::Result<()> {
+fn carry(
+    client: &mut impl crate::Client,
+    mut upstream: TcpStream,
+    initial: &[u8],
+) -> io::Result<()> {
     upstream.write_all(initial)?;
     // Whatever the client sends after its head goes on to the host, until either side ends.
     let mut from_client = client.try_clone()?;
@@ -627,7 +707,7 @@ fn forwardable(head: &[u8]) -> Vec<u8> {
     out
 }
 
-fn reply(client: &mut UnixStream, status: &str, body: &str) -> io::Result<()> {
+fn reply(client: &mut impl crate::Client, status: &str, body: &str) -> io::Result<()> {
     reply_on(client, status, body)
 }
 

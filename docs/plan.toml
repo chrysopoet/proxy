@@ -22,68 +22,9 @@ namespace = "chrysopoet/spile"
 
 # ---- goals
 
-[[goal]]
-id = "chrysopoet/spile/policy-command"
-title = "Run programs under an explicit egress policy from the CLI"
-adr = "chrysopoet/spile/zq9g"
-
 # --------------------------------------------------------------- next
 
-[[item]]
-id = "chrysopoet/spile/command"
-horizon = "next"
-title = "The command: spile run, with its schema and help"
-adr = ["chrysopoet/spile/d4ka", "chrysopoet/spile/8w8w"]
-delivers = ["chrysopoet/spile/zq9g/c1"]
-design = '''
-`spile run --policy FILE [--port N] [--json] -- PROGRAM [ARGS...]`, in a `spile-cli` crate, with spile's own placeholder form. The policy file is the network section alone, read with `spile_toml::parse`, and `schema` prints `spile_toml::schema` under input. Each secret's value comes from an environment variable that the policy names: the secret's `name`, unless the section gains a key for it, which changes ADR 8w8w. With a second listener, `spile-testkit` holds both to the relay's contract, with a fake upstream that refuses, hangs or returns a bad certificate. Done when its end-to-end tests cover its exit codes, its standard output and its `--json` shape.
-'''
-
-[[item]]
-id = "chrysopoet/spile/record-stream"
-horizon = "next"
-title = "The record as a stream"
-adr = ["chrysopoet/spile/d4ka"]
-design = '''
-A caller reads crossings as they happen, so a long session can be watched. `Relay::decisions` gives a copy of those taken so far. Done when a test reads crossings from the stream before the relay closes.
-'''
-
-[[item]]
-id = "chrysopoet/spile/comparison"
-horizon = "next"
-title = "The comparison with each alternative that can run alone"
-after = ["chrysopoet/spile/command"]
-adr = ["chrysopoet/spile/d4ka"]
-design = '''
-The same task through spile and through each alternative that can run alone, recorded with the project's measurement tool: refusals, what each leaks of a secret, the time a request adds.
-'''
-
 # ---- later
-
-[[item]]
-id = "chrysopoet/spile/compounder-execution"
-horizon = "later"
-title = "Keep composed external lookups within egress grants"
-design = '''
-Use a local relay fixture to correlate permitted requests with operation IDs and keep injected secrets out of results and traces. Deny a second destination and verify no retry through another route. Exercise this optional adapter with a fixture for the Chrysopoet compounder-execution comparison.
-'''
-
-[[item]]
-id = "chrysopoet/spile/crossing-outcome"
-horizon = "later"
-title = "Make attempted boundary crossings visible to replay and reuse checks"
-design = '''
-Record attempted, denied, completed and indeterminate crossings with scoped IDs only. Use dummy secrets and a local fixture. Force a disconnect after dispatch. The caller must refuse pure-result reuse on uncertainty and must never retry an external action on resume.
-'''
-
-[[item]]
-id = "chrysopoet/spile/git-token-check"
-horizon = "later"
-title = "Check how git sends a token so the relay can replace its placeholder"
-adr = ["chrysopoet/spile/d4ka"]
-design = '''
-Moved from another product's plan. git's HTTP authentication sends Basic with the token in base64, so the placeholder is not written as such. Whether git's http.extraHeader with a Bearer placeholder is accepted by the common git hosts is not verified.
-'''
 
 [[item]]
 id = "chrysopoet/spile/relay-windows"
@@ -91,50 +32,5 @@ horizon = "later"
 title = "The relay on Windows"
 adr = ["chrysopoet/spile/d4ka"]
 design = '''
-Moved from another product's plan. It needs a named pipe or a TCP port on loopback with a token. Not decided, and it waits for a Windows machine, after the macOS work.
-'''
-
-[[item]]
-id = "chrysopoet/spile/request-grants"
-horizon = "later"
-title = "Check endpoint, client and request before releasing a credential"
-design = '''
-Bind a grant to a pinned program, destination, method and protocol operation. Exercise a replaced binary, redirect, forbidden write and wrong endpoint. Keep placeholders out of upstream requests and values out of logs.
-'''
-
-[[item]]
-id = "chrysopoet/spile/relay-inspection"
-horizon = "later"
-title = "Test an optional request inspection step after grant validation"
-after = ["chrysopoet/spile/request-grants"]
-design = '''
-Use dummy values and a local test endpoint. Compare allowed, denied, redirected and malformed operations with the inspector present and unavailable. It may narrow authority only. Verify blocked calls release no value and record a redacted reason.
-'''
-
-[[item]]
-id = "chrysopoet/spile/rule-preview"
-horizon = "later"
-title = "Explain the effect of a proposed relay rule"
-after = ["chrysopoet/spile/request-grants"]
-design = '''
-Replay allowed and denied traces offline. Show the matching line, shadowed grants and newly reachable destinations before accepting changes.
-'''
-
-[[item]]
-id = "chrysopoet/spile/proxy-trace"
-horizon = "later"
-title = "Relay through a corporate proxy with a redacted audit trail"
-after = ["chrysopoet/spile/record-stream"]
-design = '''
-Verify proxy failures, tunnel limits and request correlation. Reject bypass and test that neither proxy nor origin credentials enter trace output.
-'''
-
-[[item]]
-id = "chrysopoet/spile/destination-scope"
-horizon = "later"
-title = "Keep every relay hop inside the operation grant"
-after = ["chrysopoet/spile/compounder-execution"]
-acceptance = "An allowed request succeeds. The forbidden listener receives zero requests and zero credentials after a redirect, port change or revocation."
-design = '''
-Helios priority 2 of 6. Extend spile/compounder-execution with ampoule/effect-grants. Recheck destination and port at each redirect, retry and policy revision using two disposable local endpoints. Bind credential injection to the authorized destination.
+Verify the authenticated IPv4 loopback listener on a Windows machine. Run the shared listener contract, check proxy authentication, run the CLI with allowed and denied destinations and verify cleanup. The implementation uses a per-run password. Only the macOS run has been verified.
 '''
