@@ -65,6 +65,7 @@ Verify proxy failures, tunnel limits and request correlation. Reject bypass and 
 id = "chrysopoet/spile/destination-scope"
 horizon = "later"
 title = "Keep every relay hop inside the operation grant"
+adr = ["chrysopoet/spile/2yk6"]
 acceptance = "An allowed request succeeds. The forbidden listener receives zero requests and zero credentials after a redirect, port change or revocation."
 design = '''
 Helios priority 2 of 6. Extend spile/compounder-execution with ampoule/effect-grants. Recheck destination and port at each redirect, retry and policy revision using two disposable local endpoints. Bind credential injection to the authorized destination.

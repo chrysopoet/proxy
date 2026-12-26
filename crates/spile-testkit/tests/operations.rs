@@ -12,6 +12,35 @@ fn host(name: &str) -> Host {
 }
 
 #[test]
+fn destination_scope() {
+    let response = "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://other.test/\r\n\r\n";
+    let (factory, forbidden, worker) = fixture(response);
+    let target = host("ok.test");
+    let scope = factory
+        .lookup(&rules(), target.clone(), "TOKEN")
+        .unwrap()
+        .scope(9);
+    let allowed = scope.hop(9, &target, 443).unwrap();
+    assert_eq!(
+        allowed.head(Id(6, 1), &target, "/").outcome,
+        Outcome::Completed(307)
+    );
+    let request = worker.join().unwrap();
+    assert!(request.contains("Authorization: Bearer dummy-value"));
+    assert!(scope.hop(9, &host("other.test"), 443).is_none());
+    assert!(scope.hop(9, &target, 8443).is_none());
+    assert!(scope.hop(10, &target, 443).is_none());
+    let retry = scope.hop(9, &target, 443).unwrap();
+    scope.revoke();
+    assert_eq!(retry.head(Id(6, 2), &target, "/").outcome, Outcome::Denied);
+    assert!(scope.hop(9, &target, 443).is_none());
+    assert_eq!(
+        forbidden.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+#[test]
 fn narrow_only() {
     use spile_relay::operation::Inspection;
     let response = "HTTP/1.1 302 Found\r\nLocation: https://other.test/\r\n\r\n";

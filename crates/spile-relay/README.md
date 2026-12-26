@@ -1,5 +1,7 @@
 # spile-relay
 
+For versioned policy, consume a lookup with `scope(revision)`. Request a fresh `hop` with the current revision, host and port for every explicit redirect or retry. No redirect is automatic. Call `revoke` before replacing a policy. It invalidates outstanding hops and waits for a credential write already in progress. A new revision needs a new scope.
+
 `Grant::inspect` supplies only the approved host and path to an optional inspector. Return `Ok(false)` to deny or an error to signal unavailability. Both prevent dispatch. The returned `Inspection` code omits the inspector's error text. A pass still requires the original grant at dispatch.
 
 Use `Lookup::pin` to bind a credentialed HEAD operation to an exact path and SHA-256 digest of a trusted program. The supervising host must identify the actual client and supply its executable file handle. The grant checks that handle and the current file at the pinned path. This library API cannot authenticate an arbitrary proxy peer. Never accept a client-supplied identity as evidence.

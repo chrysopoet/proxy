@@ -25,3 +25,8 @@ check = "test crates/spile-testkit/tests/operations.rs::narrow_only"
 id = "c5"
 text = "Offline replay identifies the effective source line, shadowed matches and newly permitted traced destinations."
 check = "test crates/spile-toml/tests/preview.rs::replay"
+
+[[claim]]
+id = "c6"
+text = "A redirect, changed port or policy revision and revocation cannot send a credential to a second listener."
+check = "test crates/spile-testkit/tests/operations.rs::destination_scope"

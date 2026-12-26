@@ -3,6 +3,7 @@ use super::{connect_public, inspect, read_head, Host, Relays, Rules, Shared};
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 use std::io::{self, Write};
 use std::sync::Arc;
+use std::sync::RwLock;
 
 #[path = "grant.rs"]
 mod grant;
@@ -98,6 +99,40 @@ pub struct Lookup {
     shared: Arc<Shared>,
     host: Host,
     binding: String,
+    active: Arc<RwLock<bool>>,
+}
+
+/// One caller policy revision for one exact HTTPS destination and credential.
+pub struct Scope {
+    template: Lookup,
+    revision: u64,
+}
+
+impl Scope {
+    /// Permanently invalidate this revision and all outstanding hops.
+    pub fn revoke(&self) {
+        if let Ok(mut active) = self.template.active.write() {
+            *active = false;
+        }
+    }
+
+    /// Authorize an explicit hop, including a proposed redirect or retry.
+    pub fn hop(&self, revision: u64, host: &Host, port: u16) -> Option<Lookup> {
+        let current = &self.template;
+        if self.revision != revision
+            || port != 443
+            || host != &current.host
+            || !*current.active.read().ok()?
+        {
+            return None;
+        }
+        Some(Lookup {
+            shared: current.shared.clone(),
+            host: current.host.clone(),
+            binding: current.binding.clone(),
+            active: current.active.clone(),
+        })
+    }
 }
 
 impl Relays {
@@ -107,11 +142,20 @@ impl Relays {
             shared: self.shared(rules, None)?,
             host,
             binding: binding.into(),
+            active: Arc::new(RwLock::new(true)),
         })
     }
 }
 
 impl Lookup {
+    /// Bind all explicit hops to the caller's current policy revision.
+    pub fn scope(self, revision: u64) -> Scope {
+        Scope {
+            template: self,
+            revision,
+        }
+    }
+
     /// Issue at most one HEAD request on HTTPS port 443. Redirects are terminal.
     pub fn head(self, id: Id, host: &Host, path: &str) -> Receipt {
         let outcome = self.request(host, path).unwrap_or(Outcome::Indeterminate);
@@ -137,8 +181,20 @@ impl Lookup {
             .with_no_client_auth();
         let server = name.to_owned().try_into().ok()?;
         let tls = ClientConnection::new(Arc::new(config), server).ok()?;
+        if !self.active.read().is_ok_and(|active| *active) {
+            return Some(Outcome::Denied);
+        }
         let (socket, _) = connect_public(&self.shared, &format!("{name}:443")).ok()?;
         let mut stream = StreamOwned::new(tls, socket);
+        while stream.conn.is_handshaking() {
+            stream.conn.complete_io(&mut stream.sock).ok()?;
+        }
+        let Ok(active) = self.active.read() else {
+            return Some(Outcome::Denied);
+        };
+        if !*active {
+            return Some(Outcome::Denied);
+        }
         write!(
             stream,
             "HEAD {path} HTTP/1.1\r\nHost: {name}\r\nAuthorization: Bearer "
@@ -147,6 +203,7 @@ impl Lookup {
         stream.write_all(secret.value()).ok()?;
         stream.write_all(b"\r\nConnection: close\r\n\r\n").ok()?;
         stream.flush().ok()?;
+        drop(active);
         let (head, _) = read_head(&mut stream).ok()??;
         let line = std::str::from_utf8(&head).ok()?.lines().next()?;
         let mut fields = line.split(' ');
