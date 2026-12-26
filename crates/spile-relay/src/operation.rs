@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 #[path = "grant.rs"]
 mod grant;
-pub use grant::{Grant, Request};
+pub use grant::{Grant, Inspection, Request};
 
 /// Opaque caller-assigned scope and operation numbers. Neither grants authority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

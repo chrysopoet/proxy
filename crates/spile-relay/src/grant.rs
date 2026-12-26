@@ -62,9 +62,50 @@ impl Lookup {
     }
 }
 
+/// Redacted disposition of the optional inspection step.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Inspection {
+    /// The request failed its original grant. No inspection was run.
+    OutsideGrant,
+    /// The inspector further narrowed the grant.
+    Blocked,
+    /// The configured inspector could not decide.
+    Unavailable,
+    /// The inspector allowed the request to proceed under the original policy.
+    Passed,
+}
+
 impl Grant {
+    /// Inspect only validated metadata. An unavailable inspector denies the request.
+    pub fn inspect(
+        self,
+        id: Id,
+        mut request: Request<'_>,
+        inspector: impl FnOnce(&Host, &str) -> io::Result<bool>,
+    ) -> (Receipt, Inspection) {
+        let denied = Receipt {
+            id,
+            outcome: Outcome::Denied,
+        };
+        if !self.permits(&mut request) {
+            return (denied, Inspection::OutsideGrant);
+        }
+        match inspector(request.host, request.path) {
+            Ok(true) => (self.execute(id, request), Inspection::Passed),
+            Ok(false) => (denied, Inspection::Blocked),
+            Err(_) => (denied, Inspection::Unavailable),
+        }
+    }
+
     fn permits(&self, request: &mut Request<'_>) -> bool {
         request.host == &self.lookup.host
+            && self.lookup.shared.rules.allowing(request.host).is_some()
+            && self
+                .lookup
+                .shared
+                .rules
+                .bound_secret(request.host, &self.lookup.binding)
+                .is_some()
             && request.port == 443
             && request.method == "HEAD"
             && request.path == self.path

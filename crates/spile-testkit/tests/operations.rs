@@ -12,6 +12,48 @@ fn host(name: &str) -> Host {
 }
 
 #[test]
+fn narrow_only() {
+    use spile_relay::operation::Inspection;
+    let response = "HTTP/1.1 302 Found\r\nLocation: https://other.test/\r\n\r\n";
+    let (factory, forbidden, worker) = fixture(response);
+    let program = tempfile::NamedTempFile::new().unwrap();
+    let run = |path: &str, verdict: Option<bool>| {
+        let grant = factory
+            .lookup(&rules(), host("ok.test"), "TOKEN")
+            .unwrap()
+            .pin(program.path(), "/read")
+            .unwrap();
+        let request = Request {
+            client: &mut program.reopen().unwrap(),
+            host: &host("ok.test"),
+            port: 443,
+            method: "HEAD",
+            path,
+        };
+        grant.inspect(Id(3, 5), request, |_, resource| {
+            assert_eq!(resource, "/read");
+            verdict.ok_or_else(|| std::io::Error::other("dummy-value"))
+        })
+    };
+    for (path, verdict, reason) in [
+        ("/read", None, Inspection::Unavailable),
+        ("/read", Some(false), Inspection::Blocked),
+        ("/read\r\n", Some(true), Inspection::OutsideGrant),
+        ("/write", None, Inspection::OutsideGrant),
+    ] {
+        let result = run(path, verdict);
+        assert_eq!(result.0.outcome, Outcome::Denied);
+        assert_eq!(result.1, reason);
+        assert!(!format!("{result:?}").contains("dummy-value"));
+    }
+    let (receipt, reason) = run("/read", Some(true));
+    assert_eq!(reason, Inspection::Passed);
+    assert_eq!(receipt.outcome, Outcome::Completed(302));
+    assert!(worker.join().unwrap().contains("Bearer dummy-value"));
+    assert!(forbidden.accept().is_err());
+}
+
+#[test]
 fn pinned_request() {
     let response = "HTTP/1.1 302 Found\r\nLocation: https://other.test/\r\n\r\n";
     let (factory, forbidden, worker) = fixture(response);

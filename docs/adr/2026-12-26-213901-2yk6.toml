@@ -15,3 +15,8 @@ check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
 id = "c3"
 text = "A changed client image, wrong endpoint, write or different operation cannot use a pinned metadata grant."
 check = "test crates/spile-testkit/tests/operations.rs::pinned_request"
+
+[[claim]]
+id = "c4"
+text = "Inspection can deny a valid read but cannot widen a grant or leak a diagnostic."
+check = "test crates/spile-testkit/tests/operations.rs::narrow_only"
