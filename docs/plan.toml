@@ -36,15 +36,6 @@ The same task through spile and through each alternative that can run alone, rec
 # ---- later
 
 [[item]]
-id = "chrysopoet/spile/git-token-check"
-horizon = "later"
-title = "Check how git sends a token so the relay can replace its placeholder"
-adr = ["chrysopoet/spile/d4ka"]
-design = '''
-Moved from another product's plan. git's HTTP authentication sends Basic with the token in base64, so the placeholder is not written as such. Whether git's http.extraHeader with a Bearer placeholder is accepted by the common git hosts is not verified.
-'''
-
-[[item]]
 id = "chrysopoet/spile/relay-windows"
 horizon = "later"
 title = "The relay on Windows"

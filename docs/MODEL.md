@@ -21,7 +21,6 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/spile/git-token-check` Check how git sends a token so the relay can replace its placeholder
 - `chrysopoet/spile/relay-windows` The relay on Windows
 
 ## Open questions
