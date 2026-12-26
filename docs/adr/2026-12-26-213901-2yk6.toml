@@ -10,3 +10,8 @@ check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
 id = "c2"
 text = "An attempted read with no final response prevents pure reuse and is never dispatched on resume."
 check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
+
+[[claim]]
+id = "c3"
+text = "A changed client image, wrong endpoint, write or different operation cannot use a pinned metadata grant."
+check = "test crates/spile-testkit/tests/operations.rs::pinned_request"

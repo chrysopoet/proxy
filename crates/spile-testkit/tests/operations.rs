@@ -1,6 +1,6 @@
 //! Public local fixture for direct and composed reads.
 use spile::{Host, HostRule, Rules, Secret, SecretBinding};
-use spile_relay::operation::{Event, Id, Journal, Outcome};
+use spile_relay::operation::{Event, Id, Journal, Outcome, Request};
 use spile_relay::Relays;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -9,6 +9,53 @@ use std::thread;
 
 fn host(name: &str) -> Host {
     Host::new(name).unwrap()
+}
+
+#[test]
+fn pinned_request() {
+    let response = "HTTP/1.1 302 Found\r\nLocation: https://other.test/\r\n\r\n";
+    let (factory, forbidden, worker) = fixture(response);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("client");
+    std::fs::write(&file, "approved").unwrap();
+    let mut image = std::fs::File::open(&file).unwrap();
+    let pin = || {
+        factory
+            .lookup(&rules(), host("ok.test"), "TOKEN")
+            .unwrap()
+            .pin(&file, "/read")
+            .unwrap()
+    };
+    for (name, method, path, expected) in [
+        ("other.test", "HEAD", "/read", Outcome::Denied),
+        ("ok.test", "POST", "/read", Outcome::Denied),
+        ("ok.test", "HEAD", "/write", Outcome::Denied),
+        ("ok.test", "HEAD", "/read", Outcome::Completed(302)),
+    ] {
+        let request = Request {
+            client: &mut image,
+            host: &host(name),
+            port: 443,
+            method,
+            path,
+        };
+        assert_eq!(pin().execute(Id(4, 1), request).outcome, expected);
+    }
+    let head = worker.join().unwrap();
+    assert!(head.contains("Bearer dummy-value"));
+    assert!(!head.contains("dummy-TOKEN"));
+    let grant = pin();
+    std::fs::rename(&file, dir.path().join("old")).unwrap();
+    std::fs::write(&file, "replacement").unwrap();
+    let request = Request {
+        client: &mut image,
+        host: &host("ok.test"),
+        port: 443,
+        method: "HEAD",
+        path: "/read",
+    };
+    assert_eq!(grant.execute(Id(4, 2), request).outcome, Outcome::Denied);
+    assert!(forbidden.accept().is_err());
 }
 
 #[test]

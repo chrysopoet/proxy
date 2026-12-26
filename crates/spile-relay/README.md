@@ -1,5 +1,7 @@
 # spile-relay
 
+Use `Lookup::pin` to bind a credentialed HEAD operation to an exact path and SHA-256 digest of a trusted program. The supervising host must identify the actual client and supply its executable file handle. The grant checks that handle and the current file at the pinned path. This library API cannot authenticate an arbitrary proxy peer. Never accept a client-supplied identity as evidence.
+
 Use one `operation::Journal` writer per run for replayable reads. Pass a durable append callback to `once` and restore the complete event list with `resume`. An interrupted attempt returns `Indeterminate` on replay. Keep the scope and operation numbers unique and stable across restarts.
 
 For a composed metadata read, the trusted host calls `Relays::lookup` with an exact host and binding. Call `head` once with a scoped ID, host and path. Only an HTTPS status or a bounded failure is returned. Redirects are terminal. The testkit's `composed_lookup` fixture exercises this without an orchestration runtime.

@@ -4,6 +4,10 @@ use rustls::{ClientConfig, ClientConnection, StreamOwned};
 use std::io::{self, Write};
 use std::sync::Arc;
 
+#[path = "grant.rs"]
+mod grant;
+pub use grant::{Grant, Request};
+
 /// Opaque caller-assigned scope and operation numbers. Neither grants authority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Id(pub u64, pub u64);
