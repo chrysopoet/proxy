@@ -1,0 +1,81 @@
+//! Public local fixture for direct and composed reads.
+use spile::{Host, HostRule, Rules, Secret, SecretBinding};
+use spile_relay::operation::{Id, Outcome};
+use spile_relay::Relays;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::thread;
+
+fn host(name: &str) -> Host {
+    Host::new(name).unwrap()
+}
+
+fn rules() -> Rules {
+    Rules::new(
+        vec![
+            HostRule::new("ok.test").unwrap(),
+            HostRule::new("other.test").unwrap(),
+        ],
+        vec![SecretBinding {
+            name: "TOKEN".into(),
+            hosts: vec![host("ok.test")],
+        }],
+        vec![Secret::new("TOKEN", "dummy-value").unwrap()],
+    )
+    .unwrap()
+}
+
+fn fixture(response: &'static str) -> (Relays, TcpListener, thread::JoinHandle<String>) {
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let forbidden = TcpListener::bind("127.0.0.1:0").unwrap();
+    forbidden.set_nonblocking(true).unwrap();
+    let other = forbidden.local_addr().unwrap();
+    let addr = origin.local_addr().unwrap();
+    let cert = rcgen::generate_simple_self_signed(vec!["ok.test".to_owned()]).unwrap();
+    let factory = Relays::new(".", "dummy-")
+        .check_upstreams_with(cert.cert.pem())
+        .resolve_locally_with(move |name| Ok(if name == "ok.test:443" { addr } else { other }));
+    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der());
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(vec![cert.cert.der().clone()], key.into())
+    .unwrap();
+    let worker = thread::spawn(move || {
+        let (socket, _) = origin.accept().unwrap();
+        let server = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        let mut stream = rustls::StreamOwned::new(server, socket);
+        let mut reader = BufReader::new(&mut stream);
+        let mut head = String::new();
+        while !head.ends_with("\r\n\r\n") {
+            assert_ne!(reader.read_line(&mut head).unwrap(), 0);
+        }
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        head
+    });
+    (factory, forbidden, worker)
+}
+
+#[test]
+fn composed_lookup() {
+    let (factory, forbidden, worker) = fixture("HTTP/1.1 200 OK\r\nX-Echo: dummy-value\r\n\r\n");
+    let grant = || factory.lookup(&rules(), host("ok.test"), "TOKEN").unwrap();
+    let result = grant().head(Id(7, 1), &host("ok.test"), "/item");
+    assert_eq!(result.id, Id(7, 1));
+    assert_eq!(result.outcome, Outcome::Completed(200));
+    assert!(!format!("{result:?}").contains("dummy-value"));
+    let head = worker.join().unwrap();
+    assert!(head.starts_with("HEAD /item HTTP/1.1"));
+    assert!(head.contains("Authorization: Bearer dummy-value\r\n"));
+    let denied = grant().head(Id(7, 2), &host("other.test"), "/item");
+    assert_eq!(denied.outcome, Outcome::Denied);
+    assert_eq!(
+        forbidden.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}

@@ -1,0 +1,7 @@
+area = "interfaces"
+needs = ["chrysopoet/spile/d4ka"]
+
+[[claim]]
+id = "c1"
+text = "A composed lookup identifies the operation, contacts only the granted origin and returns no credential."
+check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"

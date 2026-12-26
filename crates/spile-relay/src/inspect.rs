@@ -102,7 +102,7 @@ pub(crate) fn roots(pem: Option<&str>) -> Result<RootCertStore, String> {
 
 /// The cryptography of both connections: rustls's `aws-lc-rs` provider, whose key exchange offers
 /// the post-quantum hybrid X25519MLKEM768 first.
-fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+pub(super) fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 

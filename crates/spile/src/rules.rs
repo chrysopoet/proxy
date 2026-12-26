@@ -272,6 +272,14 @@ pub struct Rules {
 }
 
 impl Rules {
+    /// Resolve one exact binding for a trusted adapter, without placeholder expansion.
+    pub fn bound_secret(&self, host: &Host, name: &str) -> Option<&Secret> {
+        self.bindings
+            .iter()
+            .find(|b| b.name == name && b.hosts.contains(host))?;
+        self.secrets.iter().find(|s| s.name() == name)
+    }
+
     /// Checks and makes the rules. Every bound secret must be given, and every host a secret is bound
     /// to must be an allowed host, so no secret can go to a host the rules do not allow.
     pub fn new(

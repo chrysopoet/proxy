@@ -35,6 +35,7 @@ use listener::Client;
 pub use listener::Loopback;
 
 mod inspect;
+pub mod operation;
 
 /// How a host name becomes an address to connect to, given as `host:port`.
 pub type Resolver = Arc<dyn Fn(&str) -> io::Result<SocketAddr> + Send + Sync>;

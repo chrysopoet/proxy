@@ -43,3 +43,5 @@ No goal recorded.
   > ### The format
 - [`chrysopoet/spile/zq9g` Run programs under an explicit egress policy from the CLI](adr/2026-12-24-201728-zq9g-run-programs-under-an-explicit-egress-policy-from-the-cli.md#decision)
   > Exercise the command through the same policy and result contract as the library.
+- [`chrysopoet/spile/2yk6` Authorize composed lookups at the relay boundary](adr/2026-12-26-213901-2yk6-authorize-composed-lookups-at-the-relay-boundary.md#decision)
+  > Offer a one-shot HTTPS metadata lookup from the relay library. The trusted caller supplies rules, an exact host and the name of a bound credential. The adapter checks both grants before opening a connection, verifies TLS and issues a HEAD…

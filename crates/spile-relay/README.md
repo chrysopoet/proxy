@@ -1,5 +1,7 @@
 # spile-relay
 
+For a composed metadata read, the trusted host calls `Relays::lookup` with an exact host and binding. Call `head` once with a scoped ID, host and path. Only an HTTPS status or a bounded failure is returned. Redirects are terminal. The testkit's `composed_lookup` fixture exercises this without an orchestration runtime.
+
 Both listeners expose `subscribe()` for future decisions in record order. Each receiver has its own unbounded queue. Drain it continuously or drop it when finished. Use `decisions()` for a snapshot and `close()` for the final record.
 
 The relay carries requests under the rules of [`spile`](../spile/README.md). See [ADR d4ka](../../docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md). Use `Relays::loopback(&rules, 0)` and pass its sensitive `proxy_url()` to the client for authenticated HTTP proxy access. On Unix callers can also open a private socket.
