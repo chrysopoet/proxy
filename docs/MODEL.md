@@ -21,7 +21,6 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/spile/crossing-outcome` Make attempted boundary crossings visible to replay and reuse checks
 - `chrysopoet/spile/git-token-check` Check how git sends a token so the relay can replace its placeholder
 - `chrysopoet/spile/relay-windows` The relay on Windows
 - `chrysopoet/spile/request-grants` Check endpoint, client and request before releasing a credential

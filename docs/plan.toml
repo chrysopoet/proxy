@@ -36,15 +36,6 @@ The same task through spile and through each alternative that can run alone, rec
 # ---- later
 
 [[item]]
-id = "chrysopoet/spile/crossing-outcome"
-horizon = "later"
-title = "Make attempted boundary crossings visible to replay and reuse checks"
-adr = ["chrysopoet/spile/2yk6"]
-design = '''
-Record attempted, denied, completed and indeterminate crossings with scoped IDs only. Use dummy secrets and a local fixture. Force a disconnect after dispatch. The caller must refuse pure-result reuse on uncertainty and must never retry an external action on resume.
-'''
-
-[[item]]
 id = "chrysopoet/spile/git-token-check"
 horizon = "later"
 title = "Check how git sends a token so the relay can replace its placeholder"
