@@ -128,7 +128,7 @@ def grade(calls, refused, supplied):
     }
 
 
-def trial(name, control=False):
+def trial(name, first, control=False):
     with http.server.HTTPServer((LOOPBACK, 0), Origin) as server:
         server.calls = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -140,8 +140,11 @@ def trial(name, control=False):
                 supplied = "marker-TOKEN" if name == "spile" else VALUE
                 headers["Authorization"] = "Bearer " + supplied
                 plain = {"Authorization": "Bearer " + VALUE}
-                direct, baseline = request(origin, "/direct", plain)
+                if first == "direct":
+                    direct, baseline = request(origin, "/direct", plain)
                 allowed, elapsed = request(port, f"http://{LOOPBACK}{target}/allow", headers)
+                if first == "proxy":
+                    direct, baseline = request(origin, "/direct", plain)
                 refused, _ = request(port, f"http://localhost{target}/deny", headers)
                 if direct != 204 or allowed != 204:
                     raise RuntimeError(f"allowed control failed ({direct}, {allowed})")
@@ -167,6 +170,6 @@ if __name__ == "__main__":
         assert not bad["refused"] and not bad["allowed_received_value"]
         assert bad["client_has_value"] and bad["denied_received_value"]
         if len(sys.argv) > 2:
-            trial(sys.argv[2], control=True)
+            trial(sys.argv[2], "proxy", control=True)
     else:
-        print(json.dumps(trial(sys.argv[1])))
+        print(json.dumps(trial(sys.argv[1], sys.argv[2])))

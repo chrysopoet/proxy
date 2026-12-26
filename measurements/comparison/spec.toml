@@ -1,6 +1,6 @@
 spec = 1
-measurement = "spile-local-egress"
-command = ["python3", "-B", "measurements/comparison/trial.py", "{proxy}"]
+measurement = "spile-balanced-egress"
+command = ["python3", "-B", "measurements/comparison/trial.py", "{proxy}", "{first}"]
 group = "{proxy}"
 timeout = "30s"
 repeat = 3
@@ -12,6 +12,7 @@ task = "loopback-head-v1"
 credential = "synthetic"
 [grid]
 proxy = ["spile", "squid", "mitmdump"]
+first = ["direct", "proxy"]
 
 [[observe]]
 name = "refused"

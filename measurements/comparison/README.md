@@ -13,6 +13,6 @@ ledgerbook spec check measurements/comparison/spec.toml
 ledgerbook spec run measurements/comparison/spec.toml
 ```
 
-Controls require a 204 answer with the right dummy value and a 403 with no origin request. They check a false refusal and leaked token against the grader. Ledgerbook records the elapsed microseconds for the first allowed proxy request minus the preceding direct request, excluding startup. Three interleaved runs describe this local fixture only. No TLS, network delay, steady state or significance claim is implied.
+Controls require a 204 answer with the right dummy value and a 403 with no origin request. They check a false refusal and leaked token against the grader. Ledgerbook records the elapsed microseconds for the first allowed proxy request minus the direct request, excluding startup. Run three repeats of each order per proxy. This balances the direct-first bias observed in batch `20261226T221144-7615`. These local samples support no TLS, network delay, steady state or significance claim.
 
 Spile receives the value in its fixture process and the simulated client supplies a placeholder. The two general proxies use host rules without credential injection extensions, so the simulated client supplies the dummy value. Client visibility is a property of that configuration. It does not measure compromise, prove secrecy of every log or characterize custom extensions.
