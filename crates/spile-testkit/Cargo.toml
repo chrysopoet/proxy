@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[[example]]
+name = "comparison"
+path = "../../measurements/comparison/relay.rs"
+
 [dev-dependencies]
 spile = { path = "../spile" }
 spile-relay = { path = "../spile-relay", features = ["test-stand-ins"] }
