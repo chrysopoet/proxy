@@ -54,15 +54,6 @@ Moved from another product's plan. It needs a named pipe or a TCP port on loopba
 '''
 
 [[item]]
-id = "chrysopoet/spile/rule-preview"
-horizon = "later"
-title = "Explain the effect of a proposed relay rule"
-adr = ["chrysopoet/spile/2yk6"]
-design = '''
-Replay allowed and denied traces offline. Show the matching line, shadowed grants and newly reachable destinations before accepting changes.
-'''
-
-[[item]]
 id = "chrysopoet/spile/proxy-trace"
 horizon = "later"
 title = "Relay through a corporate proxy with a redacted audit trail"
