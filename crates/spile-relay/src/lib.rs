@@ -38,6 +38,7 @@ pub use proxy::{ProxyEvent, ProxyState};
 
 mod inspect;
 pub mod operation;
+mod token;
 
 /// How a host name becomes an address to connect to, given as `host:port`.
 pub type Resolver = Arc<dyn Fn(&str) -> io::Result<SocketAddr> + Send + Sync>;
@@ -331,10 +332,10 @@ fn exchange(client: &mut impl crate::Client, shared: &Shared) -> io::Result<()> 
         return reply(client, "400 Bad Request", BAD_REQUEST);
     };
     let Some(head) = listener::authenticate(head, shared.authorization.as_deref()) else {
-        return reply(
-            client,
-            "407 Proxy Authentication Required",
-            "Proxy authentication required",
+        return client.write_all(
+            b"HTTP/1.1 407 Proxy Authentication Required\r\n\
+              Proxy-Authenticate: Basic realm=\"spile\"\r\n\
+              Connection: close\r\nContent-Length: 0\r\n\r\n",
         );
     };
     if let Some((authority, port)) = parse_connect(&head) {
@@ -367,7 +368,7 @@ fn exchange(client: &mut impl crate::Client, shared: &Shared) -> io::Result<()> 
         return reply(client, "403 Forbidden", &shared.rules.denied_body(&host));
     }
     let head = origin_form(&head, &parsed);
-    let (head, substitutions) = shared.rules.substitute(&shared.prefix, &host, &head);
+    let (head, substitutions) = shared.substitute(&host, &head);
     decision.substitutions = substitutions;
 
     let address = format!("{}:{port}", host.as_str());

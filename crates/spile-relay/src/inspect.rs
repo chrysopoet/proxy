@@ -247,9 +247,7 @@ pub(crate) fn forward_https(
             return reply_on(to, "502 Bad Gateway", "{\"code\":\"upstream_certificate\"}");
         }
     }
-    let (head, substitutions) = shared
-        .rules
-        .substitute(&shared.prefix, host, &forwardable(head));
+    let (head, substitutions) = shared.substitute(host, &forwardable(head));
     decision.substitutions = substitutions;
     shared.record(decision);
     host_stream.write_all(&head)?;

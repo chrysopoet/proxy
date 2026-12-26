@@ -1,5 +1,9 @@
 # spile-relay
 
+For Git HTTPS, give Git a placeholder as the entire Basic password. Spile decodes the header and replaces only an exact password for a bound host. A Bearer placeholder in a host-scoped `http.extraHeader` also works when the provider accepts Bearer. Use TLS and keep real tokens out of URLs and configuration.
+
+The local `git_headers` fixture uses disposable credentials and a synthetic Git origin. [GitHub](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) and [GitLab](https://docs.gitlab.com/user/profile/personal_access_tokens/) document tokens as passwords. [Azure Pipelines](https://learn.microsoft.com/azure/devops/pipelines/repos/azure-repos-git) documents a Bearer header for its job token. No live provider login was tested.
+
 `Relays::via_proxy` requires an HTTP CONNECT proxy for all upstream connections. Supply a trusted proxy address and optional Basic credentials as a `Secret` containing `user:password`. Use a protected link to the proxy because CONNECT authentication is plaintext. The proxy must accept numeric targets. Origin TLS still verifies the original host. The audit receiver correlates starts and outcomes by tunnel number and, for composed reads, operation ID. A failed tunnel has no direct fallback.
 
 For versioned policy, consume a lookup with `scope(revision)`. Request a fresh `hop` with the current revision, host and port for every explicit redirect or retry. No redirect is automatic. Call `revoke` before replacing a policy. It invalidates outstanding hops and waits for a credential write already in progress. A new revision needs a new scope.
