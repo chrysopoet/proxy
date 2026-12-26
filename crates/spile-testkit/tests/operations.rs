@@ -12,6 +12,70 @@ fn host(name: &str) -> Host {
 }
 
 #[test]
+fn proxy_route() {
+    use base64::prelude::{Engine, BASE64_STANDARD};
+    use spile_relay::ProxyState;
+    use std::net::{Shutdown, TcpStream};
+    let (factory, forbidden, origin) = fixture("HTTP/1.1 200 OK\r\n\r\n");
+    let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = proxy.local_addr().unwrap();
+    let password = "agent:proxy-dummy";
+    let credentials = Secret::new("PROXY", password).unwrap();
+    let (factory, audit) = factory.via_proxy(endpoint, Some(credentials));
+    let tunnel = thread::spawn(move || {
+        let (mut client, _) = proxy.accept().unwrap();
+        let mut reader = BufReader::new(&client);
+        let mut head = String::new();
+        while !head.ends_with("\r\n\r\n") {
+            assert_ne!(reader.read_line(&mut head).unwrap(), 0);
+        }
+        assert!(head.contains(&BASE64_STANDARD.encode(password)));
+        assert!(!head.contains("dummy-value"));
+        let target = head.split_whitespace().nth(1).unwrap();
+        assert!(target.starts_with("127.0.0.1:"));
+        let mut upstream = TcpStream::connect(target).unwrap();
+        client.write_all(b"HTTP/1.1 200 OK\r\n\r\n").unwrap();
+        let mut request = client.try_clone().unwrap();
+        let mut sender = upstream.try_clone().unwrap();
+        let task = thread::spawn(move || std::io::copy(&mut request, &mut sender));
+        let _ = std::io::copy(&mut upstream, &mut client);
+        let _ = client.shutdown(Shutdown::Both);
+        let _ = task.join().unwrap();
+    });
+    let lookup = |name| factory.lookup(&rules(), host(name), "TOKEN").unwrap();
+    let id = Id(22, 7);
+    let scope = lookup("ok.test").scope(2);
+    assert!(scope.hop(2, &host("ok.test"), 22).is_none());
+    assert!(audit.try_recv().is_err());
+    let read = scope.hop(2, &host("ok.test"), 443).unwrap();
+    let result = read.head(id, &host("ok.test"), "/item");
+    assert_eq!(result.outcome, Outcome::Completed(200));
+    tunnel.join().unwrap();
+    let head = origin.join().unwrap();
+    assert!(head.contains("Bearer dummy-value"));
+    assert!(!head.contains(&BASE64_STANDARD.encode(password)));
+    let start = audit.try_recv().unwrap();
+    let end = audit.try_recv().unwrap();
+    assert_eq!(start.operation, Some(id));
+    assert_eq!(start.tunnel, end.tunnel);
+    assert_eq!(end.state, ProxyState::Open);
+    let bypass = forbidden.local_addr().unwrap();
+    let fail = factory
+        .resolve_locally_with(move |_| Ok(bypass))
+        .lookup(&rules(), host("ok.test"), "TOKEN")
+        .unwrap()
+        .head(Id(22, 8), &host("ok.test"), "/");
+    assert_eq!(fail.outcome, Outcome::Indeterminate);
+    let failed: Vec<_> = audit.try_iter().collect();
+    assert_eq!(failed[1].state, ProxyState::Failed);
+    let trace = format!("{start:?}{end:?}{failed:?}");
+    for value in [password, "dummy-value", &BASE64_STANDARD.encode(password)] {
+        assert!(!trace.contains(value));
+    }
+    assert!(forbidden.accept().is_err());
+}
+
+#[test]
 fn destination_scope() {
     let response = "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://other.test/\r\n\r\n";
     let (factory, forbidden, worker) = fixture(response);

@@ -1,5 +1,5 @@
 //! Optional one-shot external metadata reads for a trusted host.
-use super::{connect_public, inspect, read_head, Host, Relays, Rules, Shared};
+use super::{inspect, read_head, route, Host, Relays, Rules, Shared};
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -158,11 +158,13 @@ impl Lookup {
 
     /// Issue at most one HEAD request on HTTPS port 443. Redirects are terminal.
     pub fn head(self, id: Id, host: &Host, path: &str) -> Receipt {
-        let outcome = self.request(host, path).unwrap_or(Outcome::Indeterminate);
+        let outcome = self
+            .request(id, host, path)
+            .unwrap_or(Outcome::Indeterminate);
         Receipt { id, outcome }
     }
 
-    fn request(&self, host: &Host, path: &str) -> Option<Outcome> {
+    fn request(&self, id: Id, host: &Host, path: &str) -> Option<Outcome> {
         let rules = &self.shared.rules;
         if host != &self.host || rules.allowing(host).is_none() || !valid_path(path) {
             return Some(Outcome::Denied);
@@ -184,7 +186,7 @@ impl Lookup {
         if !self.active.read().is_ok_and(|active| *active) {
             return Some(Outcome::Denied);
         }
-        let (socket, _) = connect_public(&self.shared, &format!("{name}:443")).ok()?;
+        let (socket, _) = route(&self.shared, &format!("{name}:443"), Some(id)).ok()?;
         let mut stream = StreamOwned::new(tls, socket);
         while stream.conn.is_handshaking() {
             stream.conn.complete_io(&mut stream.sock).ok()?;

@@ -1,5 +1,7 @@
 # spile-relay
 
+`Relays::via_proxy` requires an HTTP CONNECT proxy for all upstream connections. Supply a trusted proxy address and optional Basic credentials as a `Secret` containing `user:password`. Use a protected link to the proxy because CONNECT authentication is plaintext. The proxy must accept numeric targets. Origin TLS still verifies the original host. The audit receiver correlates starts and outcomes by tunnel number and, for composed reads, operation ID. A failed tunnel has no direct fallback.
+
 For versioned policy, consume a lookup with `scope(revision)`. Request a fresh `hop` with the current revision, host and port for every explicit redirect or retry. No redirect is automatic. Call `revoke` before replacing a policy. It invalidates outstanding hops and waits for a credential write already in progress. A new revision needs a new scope.
 
 `Grant::inspect` supplies only the approved host and path to an optional inspector. Return `Ok(false)` to deny or an error to signal unavailability. Both prevent dispatch. The returned `Inspection` code omits the inspector's error text. A pass still requires the original grant at dispatch.

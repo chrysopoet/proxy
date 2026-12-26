@@ -31,8 +31,10 @@ use spile::{is_public, Decision, Host, Rules, Tunnel, PLAIN_PORT};
 use tempfile::TempDir;
 
 mod listener;
+mod proxy;
 use listener::Client;
 pub use listener::Loopback;
+pub use proxy::{ProxyEvent, ProxyState};
 
 mod inspect;
 pub mod operation;
@@ -64,6 +66,7 @@ pub struct Relays {
     prefix: String,
     resolve: Resolver,
     roots: Option<String>,
+    proxy: Option<Arc<proxy::Proxy>>,
     check_addresses: bool,
 }
 
@@ -79,6 +82,7 @@ impl Relays {
             prefix: placeholder_prefix.into(),
             resolve: Arc::new(system_resolver),
             roots: None,
+            proxy: None,
             check_addresses: true,
         }
     }
@@ -160,6 +164,7 @@ impl Relays {
         };
         Ok(Arc::new(Shared {
             authorization,
+            proxy: self.proxy.clone(),
             rules: rules.clone(),
             prefix: self.prefix.clone(),
             resolve: self.resolve.clone(),
@@ -180,6 +185,7 @@ fn system_resolver(name: &str) -> io::Result<SocketAddr> {
 
 /// What the listener and its connections share.
 struct Shared {
+    proxy: Option<Arc<proxy::Proxy>>,
     authorization: Option<String>,
     rules: Rules,
     /// What a placeholder starts with: the caller's.
@@ -496,9 +502,23 @@ pub(crate) fn connect_public(
     shared: &Shared,
     address: &str,
 ) -> Result<(TcpStream, IpAddr), Refusal> {
+    route(shared, address, None)
+}
+
+fn route(
+    shared: &Shared,
+    address: &str,
+    id: Option<operation::Id>,
+) -> Result<(TcpStream, IpAddr), Refusal> {
     let upstream_address = (shared.resolve)(address).map_err(|_| Refusal::Unreachable)?;
     if shared.check_addresses && !is_public(upstream_address.ip()) {
         return Err(Refusal::Private(upstream_address.ip()));
+    }
+    if let Some(proxy) = &shared.proxy {
+        return proxy
+            .connect(upstream_address, id)
+            .map(|stream| (stream, upstream_address.ip()))
+            .map_err(|_| Refusal::Unreachable);
     }
     let stream = TcpStream::connect_timeout(&upstream_address, CONNECT_TIMEOUT)
         .map_err(|_| Refusal::Unreachable)?;
