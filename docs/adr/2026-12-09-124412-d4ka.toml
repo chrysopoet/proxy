@@ -1,1 +1,6 @@
 area = "product"
+
+[[claim]]
+id = "c1"
+text = "Unix and loopback clients can subscribe to allowed and denied decisions before closing the relay, in snapshot order."
+check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
