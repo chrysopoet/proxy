@@ -135,16 +135,21 @@ impl Relays {
             )));
         }
         let listener = UnixListener::bind(&socket)?;
+        listener.set_nonblocking(true)?;
+        let identity = socket_identity(&socket)?;
+        let (wake, stop) = UnixStream::pair()?;
         let shared = self.shared(rules, None)?;
         let worker = {
             let shared = shared.clone();
             thread::spawn(move || {
-                accept_until_stopped(move || listener.accept().map(|p| p.0), shared)
+                accept_until_stopped(move || accept_unix(&listener, &stop), shared)
             })
         };
         Ok(Relay {
             _dir: dir,
             socket,
+            identity,
+            wake,
             shared,
             worker: Some(worker),
         })
@@ -234,17 +239,54 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+#[cfg(unix)]
+fn socket_identity(path: &Path) -> io::Result<(u64, u64)> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.file_type().is_socket() {
+        return Err(io::Error::other("expected a Unix socket"));
+    }
+    Ok((meta.dev(), meta.ino()))
+}
+
+#[cfg(unix)]
+fn accept_unix(listener: &UnixListener, stop: &UnixStream) -> io::Result<UnixStream> {
+    use rustix::event::{poll, PollFd, PollFlags};
+    let mut fds = [
+        PollFd::new(listener, PollFlags::IN),
+        PollFd::new(stop, PollFlags::IN),
+    ];
+    poll(&mut fds, None)?;
+    if !fds[1].revents().is_empty() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    let (stream, _) = listener.accept()?;
+    stream.set_nonblocking(false)?;
+    Ok(stream)
+}
+
 /// A relay open on a Unix socket. Dropping it closes it, and removes the socket.
 #[cfg(unix)]
 pub struct Relay {
     _dir: TempDir,
     socket: PathBuf,
+    identity: (u64, u64),
+    wake: UnixStream,
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
 }
 
 #[cfg(unix)]
 impl Relay {
+    /// Whether the listener is still running at its original private socket.
+    /// A snapshot for admission, not a guarantee of later delivery.
+    pub fn available(&self) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(|worker| !worker.is_finished())
+            && socket_identity(&self.socket).is_ok_and(|id| id == self.identity)
+    }
+
     /// Receive future decisions in record order until close. Drop to unsubscribe.
     pub fn subscribe(&self) -> Receiver<Decision> {
         self.shared.subscribe()
@@ -278,8 +320,8 @@ impl Relay {
     fn stop(&mut self) {
         self.shared.stop.store(true, Ordering::SeqCst);
         if let Some(worker) = self.worker.take() {
-            // The listener waits in `accept`; a connection of our own wakes it to see the flag.
-            let _ = UnixStream::connect(&self.socket);
+            // Wake the listener even if its public pathname vanished or was replaced.
+            let _ = self.wake.shutdown(Shutdown::Write);
             let _ = worker.join();
         }
     }
@@ -293,8 +335,7 @@ impl Drop for Relay {
 }
 
 /// Accepts connections until the relay is stopped, serves each on a thread, and waits for them. The
-/// accept blocks, so a request is taken as soon as it comes; [`Relay::stop`] wakes it with a
-/// connection of its own, which is not served.
+/// adapter wakes the listener after setting the stop flag.
 fn accept_until_stopped<C: Client>(accept: impl Fn() -> io::Result<C>, shared: Arc<Shared>) {
     let mut served: Vec<JoinHandle<()>> = Vec::new();
     loop {
@@ -723,6 +764,36 @@ fn reply_on(client: &mut impl Write, status: &str, body: &str) -> io::Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn shutdown_after_missing_or_replaced_socket_never_contacts_the_replacement() {
+        let root = tempfile::tempdir().unwrap();
+        let rules = Rules::new(vec![], vec![], vec![]).unwrap();
+        for replace in [false, true] {
+            let relay = Relays::new(root.path(), "placeholder")
+                .open(&rules)
+                .unwrap();
+            assert!(relay.available());
+            fs::remove_file(relay.address()).unwrap();
+            let other = replace.then(|| UnixListener::bind(relay.address()).unwrap());
+            assert!(!relay.available());
+            let (done, wait) = channel();
+            let worker = thread::spawn(move || done.send(relay.close()).unwrap());
+            assert!(wait
+                .recv_timeout(Duration::from_secs(3))
+                .unwrap()
+                .is_empty());
+            worker.join().unwrap();
+            if let Some(listener) = other {
+                listener.set_nonblocking(true).unwrap();
+                assert_eq!(
+                    listener.accept().unwrap_err().kind(),
+                    io::ErrorKind::WouldBlock
+                );
+            }
+        }
+    }
 
     #[test]
     fn origin_and_absolute_forms_are_read_and_the_head_is_made_origin_form() {

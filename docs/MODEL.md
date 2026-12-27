@@ -18,6 +18,7 @@ No goal recorded.
 ### Later
 
 - `chrysopoet/spile/relay-windows` The relay on Windows
+- `chrysopoet/spile/relay-liveness` Expose relay liveness and stop after losing the socket
 
 ## Open questions
 

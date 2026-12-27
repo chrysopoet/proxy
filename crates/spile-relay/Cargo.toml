@@ -18,6 +18,9 @@ rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "
 webpki-roots = "1"
 time = "0.3"
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event"] }
+
 [features]
 # Lets tests reach a stand-in server on this machine, through `Relays::resolve_locally_with`, which
 # does not check the address. No product enables it.
