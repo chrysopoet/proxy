@@ -18,7 +18,6 @@ No goal recorded.
 ### Later
 
 - `chrysopoet/spile/relay-windows` The relay on Windows
-- `chrysopoet/spile/section-lines` Render TOML lines for a proposed network section
 
 ## Open questions
 
