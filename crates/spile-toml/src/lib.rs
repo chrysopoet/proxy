@@ -34,8 +34,10 @@
 use std::fmt;
 
 mod diagnostic;
+mod lines;
 mod preview;
 pub use diagnostic::{parse_detailed, take, Diagnostic, Reason};
+pub use lines::{binding_lines, hosts_line};
 pub use preview::{preview, Effect, Match};
 
 use serde::Deserialize;
