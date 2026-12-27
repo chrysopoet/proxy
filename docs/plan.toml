@@ -34,13 +34,3 @@ adr = ["chrysopoet/spile/d4ka"]
 design = '''
 Verify the authenticated IPv4 loopback listener on a Windows machine. Run the shared listener contract, check proxy authentication, run the CLI with allowed and denied destinations and verify cleanup. The implementation uses a per-run password. Only the macOS run has been verified.
 '''
-
-[[item]]
-id = "chrysopoet/spile/relay-liveness"
-horizon = "later"
-title = "Expose relay liveness and stop after losing the socket"
-adr = ["chrysopoet/spile/d4ka"]
-acceptance = "Ampoule can detect a missing or replaced endpoint and closing it joins the listener without reconnecting through that path."
-design = '''
-Support chrysopoet/ampoule/world-boundaries. The Unix relay currently wakes a blocking accept by connecting to its original path. Use a private stop channel independent of endpoint lifetime and test removal and replacement.
-'''
