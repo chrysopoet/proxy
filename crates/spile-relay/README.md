@@ -1,5 +1,12 @@
 # spile-relay
 
+On Unix, `Relay::available` checks the worker and the socket device and inode
+at the original private path. Treat a false answer as a lost relay. A true
+answer only describes that instant. Keep the directory private and check
+again before accepting work. Shutdown uses a private socket pair so removing
+or replacing the endpoint cannot prevent the listener from waking. Requests
+already accepted can still take time to drain.
+
 For Git HTTPS, give Git a placeholder as the entire Basic password. Spile decodes the header and replaces only an exact password for a bound host. A Bearer placeholder in a host-scoped `http.extraHeader` also works when the provider accepts Bearer. Use TLS and keep real tokens out of URLs and configuration.
 
 The local `git_headers` fixture uses disposable credentials and a synthetic Git origin. [GitHub](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) and [GitLab](https://docs.gitlab.com/user/profile/personal_access_tokens/) document tokens as passwords. [Azure Pipelines](https://learn.microsoft.com/azure/devops/pipelines/repos/azure-repos-git) documents a Bearer header for its job token. No live provider login was tested.

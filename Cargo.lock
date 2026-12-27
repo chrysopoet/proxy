@@ -975,6 +975,7 @@ dependencies = [
  "base64",
  "getrandom 0.3.4",
  "rcgen",
+ "rustix",
  "rustls",
  "rustls-pki-types",
  "spile",
