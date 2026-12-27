@@ -34,3 +34,9 @@ adr = ["chrysopoet/spile/d4ka"]
 design = '''
 Verify the authenticated IPv4 loopback listener on a Windows machine. Run the shared listener contract, check proxy authentication, run the CLI with allowed and denied destinations and verify cleanup. The implementation uses a per-run password. Only the macOS run has been verified.
 '''
+
+[[item]]
+id = "chrysopoet/spile/section-lines"
+horizon = "later"
+title = "Render TOML lines for a proposed network section"
+acceptance = "Round trip host rules and binding names with the section parser and keep generated lines safe for a caller to comment individually."
