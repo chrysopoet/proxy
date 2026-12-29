@@ -1,6 +1,6 @@
 # spile
 
-spile is an egress relay for a confined program. It lets the program reach only the hosts a policy allows, puts secrets into its requests where the program holds only placeholders, and keeps a record of each crossing that never holds a secret.
+Secret-substituting egress allowlist proxy for sandboxes, containers and CI runners. Lets a confined program reach only policy-allowed hosts, injects credentials outside the guest where the program holds only placeholders, and records every crossing without logging secrets.
 
 Part of the [chrysopoet](https://github.com/chrysopoet) family. The interface may still change.
 
@@ -122,3 +122,5 @@ Run `cargo test -p spile-consumer --test consumer a_relay` for the [complete exa
 - **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, [`spile-toml`](crates/spile-toml/README.md) the network section in TOML, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
 
 ## License
+
+Dual-licensed under MIT or Apache-2.0. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
