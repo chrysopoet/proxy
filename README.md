@@ -4,7 +4,7 @@ Secret-substituting egress allowlist proxy for sandboxes, containers and CI runn
 
 Part of the [chrysopoet](https://github.com/chrysopoet) family. The interface may still change.
 
-Stage: incubating.
+Stage: public.
 
 ## Why spile
 
@@ -31,6 +31,13 @@ You need:
 - A client that supports an authenticated HTTP proxy for the command. Unix sockets remain available to library callers on Unix.
 
 macOS is the system verified in behaviour.
+
+Add `spile` to your `Cargo.toml` using a pinned Git tag, or clone and build locally:
+
+```toml
+[dependencies]
+spile = { git = "https://github.com/chrysopoet/spile", tag = "v0.1.0" }
+```
 
 ```sh
 git clone https://github.com/chrysopoet/spile
