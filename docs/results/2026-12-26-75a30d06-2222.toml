@@ -1,10 +1,5 @@
-commit = "75a30d068352c6c2db04221176b885d00f585173"
-date = 2026-12-26
-
-[[result]]
+date = "2026-12-26"
+rev = "75a30d068352c6c2db04221176b885d00f585173"
+claim = "chrysopoet/spile/d4ka/c1"
 check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/git.rs::git_headers"
-verdict = "pass"
+status = "pass"

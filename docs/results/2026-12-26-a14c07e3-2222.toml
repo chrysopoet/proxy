@@ -1,14 +1,5 @@
-commit = "a14c07e3ff316d4f4ae0d716ad96e0dd1301fed2"
-date = 2026-12-26
-
-[[result]]
+date = "2026-12-26"
+rev = "a14c07e3ff316d4f4ae0d716ad96e0dd1301fed2"
+claim = "chrysopoet/spile/2yk6/c1"
 check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::pinned_request"
-verdict = "pass"
+status = "pass"
