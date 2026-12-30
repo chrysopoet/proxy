@@ -1,4 +1,18 @@
-# ADR chrysopoet/spile/d4ka: spile: the egress relay as its own product
++++
+id = "chrysopoet/spile/d4ka"
+area = "product"
+
+[[claim]]
+id = "c1"
+text = "Unix and loopback clients can subscribe to allowed and denied decisions before closing the relay, in snapshot order."
+check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
+
+[[claim]]
+id = "c2"
+text = "A local Git client sends a Basic password or a Bearer placeholder through the relay and only the bound origin receives the value."
+check = "test crates/spile-testkit/tests/git.rs::git_headers"
++++
+# spile: the egress relay as its own product
 
 ## Context
 
@@ -28,7 +42,7 @@ Read on 2026-12-09 from each project's documentation, not run here.
 
 **Not verified:** whether any of these offers its relay as a library or a separate program (as far as was read, none does); how each handles a name that resolves to a private address. No comparison has been run.
 
-## Decision
+## Current State
 
 **Stage:** incubating.
 

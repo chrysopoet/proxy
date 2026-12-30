@@ -1,0 +1,5 @@
+date = "2026-12-26"
+rev = "cbdcf230cf974c2c960671c1754c2888ead7fa86"
+claim = "chrysopoet/spile/2yk6/c2"
+check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
+status = "pass"

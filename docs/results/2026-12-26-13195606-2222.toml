@@ -1,30 +1,5 @@
-commit = "131956061e1fdb95318023130f88b8fada00bbae"
-date = 2026-12-26
-
-[[result]]
+date = "2026-12-26"
+rev = "131956061e1fdb95318023130f88b8fada00bbae"
+claim = "chrysopoet/spile/2yk6/c1"
 check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::disconnect_and_resume"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::pinned_request"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::narrow_only"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-toml/tests/preview.rs::replay"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::destination_scope"
-verdict = "pass"
-
-[[result]]
-check = "test crates/spile-testkit/tests/operations.rs::proxy_route"
-verdict = "pass"
+status = "pass"
