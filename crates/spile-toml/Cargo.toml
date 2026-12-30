@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-spile = { path = "../spile" }
+spile = { version = "0.1.0", path = "../spile" }
 serde = { version = "1", features = ["derive"] }
 # The major version is part of the interface: `take` reads the caller's `toml::Table`, so a caller
 # uses this major too.

@@ -1,11 +1,12 @@
 [package]
 name = "spile-testkit"
+description = "Test support and contract harnesses for spile."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+publish = false
 
 [[example]]
 name = "comparison"

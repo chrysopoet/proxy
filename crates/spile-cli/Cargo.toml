@@ -1,5 +1,6 @@
 [package]
 name = "spile-cli"
+description = "The spile command: run a program behind an allowlist egress proxy with secret placeholder substitution."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,9 +13,9 @@ name = "spile"
 path = "src/main.rs"
 
 [dependencies]
-spile = { path = "../spile" }
-spile-relay = { path = "../spile-relay" }
-spile-toml = { path = "../spile-toml" }
+spile = { version = "0.1.0", path = "../spile" }
+spile-relay = { version = "0.1.0", path = "../spile-relay" }
+spile-toml = { version = "0.1.0", path = "../spile-toml" }
 tempfile = "3"
 
 [dev-dependencies]
