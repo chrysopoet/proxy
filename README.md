@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/emblem.svg" alt="Chrysopoet Proxy emblem" width="96"></p>
+![proxy — Open the gate only to trusted destinations.](docs/banner.png)
 
 # Chrysopoet Proxy (`poet-proxy`)
 
