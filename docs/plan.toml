@@ -1,4 +1,4 @@
-namespace = "chrysopoet/spile"
+namespace = "chrysopoet/proxy"
 
 # What is left to do. Work, not decisions and not current state: the decisions are in docs/adr/,
 # what is built is in the README.
@@ -27,10 +27,10 @@ namespace = "chrysopoet/spile"
 # ---- later
 
 [[item]]
-id = "chrysopoet/spile/relay-windows"
+id = "chrysopoet/proxy/relay-windows"
 horizon = "later"
 title = "The relay on Windows"
-adr = ["chrysopoet/spile/egress-relay"]
+adr = ["chrysopoet/proxy/egress-relay"]
 design = '''
 Verify the authenticated IPv4 loopback listener on a Windows machine. Run the shared listener contract, check proxy authentication, run the CLI with allowed and denied destinations and verify cleanup. The implementation uses a per-run password. Only the macOS run has been verified.
 '''

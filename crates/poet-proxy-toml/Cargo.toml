@@ -1,0 +1,23 @@
+[package]
+name = "poet-proxy-toml"
+description = "poet-proxy's network section in TOML: taken from the caller's parsed policy, or read from a file of its own, checked into the core's NetworkSection, and described by its JSON Schema."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
+serde = { version = "1", features = ["derive"] }
+# The major version is part of the interface: `take` reads the caller's `toml::Table`, so a caller
+# uses this major too.
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+serde_json = "1"
+toml_edit = { version = "0.22", default-features = false, features = ["parse"] }
+
+[dev-dependencies]
+toml = { version = "0.8", default-features = false, features = ["parse", "display"] }
+jsonschema = { version = "0.64", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }

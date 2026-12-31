@@ -1,18 +1,18 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/spile-cli",
-    "crates/spile-testkit",
-    "crates/spile",
-    "crates/spile-relay",
-    "crates/spile-toml",
-    "crates/spile-consumer",
+    "crates/poet-proxy-cli",
+    "crates/poet-proxy-testkit",
+    "crates/poet-proxy",
+    "crates/poet-proxy-relay",
+    "crates/poet-proxy-toml",
+    "crates/poet-proxy-consumer",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/chrysopoet/spile"
+repository = "https://github.com/chrysopoet/proxy"
 publish = true

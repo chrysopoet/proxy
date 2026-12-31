@@ -1,0 +1,22 @@
+[package]
+name = "poet-proxy-cli"
+description = "The poet-proxy command: run a program behind an allowlist egress proxy with secret placeholder substitution."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "poet-proxy"
+path = "src/main.rs"
+
+[dependencies]
+poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
+poet-proxy-relay = { version = "0.2.0", path = "../poet-proxy-relay" }
+poet-proxy-toml = { version = "0.2.0", path = "../poet-proxy-toml" }
+tempfile = "3"
+
+[dev-dependencies]
+serde_json = "1"

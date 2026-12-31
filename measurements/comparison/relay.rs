@@ -1,6 +1,6 @@
 //! Offline fixture only. Never enable the stand-in resolver in the installed command.
-use spile::{Host, HostRule, Rules, Secret, SecretBinding};
-use spile_relay::Relays;
+use poet_proxy::{Host, HostRule, Rules, Secret, SecretBinding};
+use poet_proxy_relay::Relays;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr: std::net::SocketAddr = std::env::args().nth(1).ok_or("missing origin")?.parse()?;

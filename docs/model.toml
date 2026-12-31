@@ -1,4 +1,4 @@
 version = 1
-project = "spile"
+project = "poet-proxy"
 product_type = "workspace"
-github = "chrysopoet/spile"
+github = "chrysopoet/proxy"

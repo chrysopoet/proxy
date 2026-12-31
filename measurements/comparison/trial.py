@@ -31,7 +31,7 @@ class Origin(http.server.BaseHTTPRequestHandler):
 
 
 def launch(name, origin, folder):
-    if name == "spile":
+    if name == "poet-proxy":
         return ["target/debug/examples/comparison", f"{LOOPBACK}:{origin}"], None
     with socket.socket() as sock:
         sock.bind((LOOPBACK, 0))
@@ -76,8 +76,8 @@ def proxy(name, origin):
     with tempfile.TemporaryDirectory() as folder:
         cmd, port = launch(name, origin, folder)
         env = dict(os.environ, HOME=folder)
-        if name == "squid" and "SPILE_SQUID_LIB" in env:
-            env["DYLD_LIBRARY_PATH"] = env["SPILE_SQUID_LIB"]
+        if name == "squid" and "POET_PROXY_SQUID_LIB" in env:
+            env["DYLD_LIBRARY_PATH"] = env["POET_PROXY_SQUID_LIB"]
         with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, env=env) as process:
             try:
@@ -136,8 +136,8 @@ def trial(name, first, control=False):
         try:
             origin = server.server_port
             with proxy(name, origin) as (port, headers):
-                target = "" if name == "spile" else f":{origin}"
-                supplied = "marker-TOKEN" if name == "spile" else VALUE
+                target = "" if name == "poet-proxy" else f":{origin}"
+                supplied = "marker-TOKEN" if name == "poet-proxy" else VALUE
                 headers["Authorization"] = "Bearer " + supplied
                 plain = {"Authorization": "Bearer " + VALUE}
                 if first == "direct":
@@ -152,7 +152,7 @@ def trial(name, first, control=False):
                 if control:
                     assert result["refused"] and result["allowed_received_value"], result
                     assert not result["denied_received_value"], result
-                    assert result["client_has_value"] == (name != "spile"), result
+                    assert result["client_has_value"] == (name != "poet-proxy"), result
                 else:
                     result["added_us"] = (elapsed - baseline) / 1000
                 return result

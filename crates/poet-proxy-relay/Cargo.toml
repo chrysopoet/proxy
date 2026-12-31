@@ -1,0 +1,36 @@
+[package]
+name = "poet-proxy-relay"
+description = "poet-proxy's relay: carries a confined program's HTTP and HTTPS requests to the hosts its rules allow, with placeholders replaced and HTTPS inspected where a secret is bound."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs = { version = "1", default-features = false }
+base64 = "0.23"
+getrandom = "0.3"
+poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
+tempfile = "3"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-pki-types = "1"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+webpki-roots = "1"
+time = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event"] }
+
+[features]
+# Lets tests reach a stand-in server on this machine, through `Relays::resolve_locally_with`, which
+# does not check the address. No product enables it.
+test-stand-ins = []
+
+[dev-dependencies]
+# This crate's own tests use the feature above.
+poet-proxy-relay = { path = ".", features = ["test-stand-ins"] }
+tempfile = "3"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

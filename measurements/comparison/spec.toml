@@ -1,5 +1,5 @@
 spec = 1
-measurement = "spile-balanced-egress"
+measurement = "poet-proxy-balanced-egress"
 command = ["python3", "-B", "measurements/comparison/trial.py", "{proxy}", "{first}"]
 group = "{proxy}"
 timeout = "30s"
@@ -7,11 +7,11 @@ repeat = 3
 order = "interleaved"
 
 [conditions]
-item = "chrysopoet/spile/comparison"
+item = "chrysopoet/proxy/comparison"
 task = "loopback-head-v1"
 credential = "synthetic"
 [grid]
-proxy = ["spile", "squid", "mitmdump"]
+proxy = ["poet-proxy", "squid", "mitmdump"]
 first = ["direct", "proxy"]
 
 [[observe]]

@@ -629,6 +629,75 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "poet-proxy"
+version = "0.2.0"
+
+[[package]]
+name = "poet-proxy-cli"
+version = "0.2.0"
+dependencies = [
+ "poet-proxy",
+ "poet-proxy-relay",
+ "poet-proxy-toml",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "poet-proxy-consumer"
+version = "0.2.0"
+dependencies = [
+ "poet-proxy",
+ "poet-proxy-relay",
+ "poet-proxy-toml",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "poet-proxy-relay"
+version = "0.2.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "getrandom 0.3.4",
+ "poet-proxy",
+ "poet-proxy-relay",
+ "rcgen",
+ "rustix",
+ "rustls",
+ "rustls-pki-types",
+ "tempfile",
+ "time",
+ "webpki-roots",
+]
+
+[[package]]
+name = "poet-proxy-testkit"
+version = "0.2.0"
+dependencies = [
+ "base64",
+ "poet-proxy",
+ "poet-proxy-relay",
+ "rcgen",
+ "rustls",
+ "tempfile",
+]
+
+[[package]]
+name = "poet-proxy-toml"
+version = "0.2.0"
+dependencies = [
+ "jsonschema",
+ "poet-proxy",
+ "proptest",
+ "serde",
+ "serde_json",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
 name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -940,75 +1009,6 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
-
-[[package]]
-name = "spile"
-version = "0.1.0"
-
-[[package]]
-name = "spile-cli"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "spile",
- "spile-relay",
- "spile-toml",
- "tempfile",
-]
-
-[[package]]
-name = "spile-consumer"
-version = "0.1.0"
-dependencies = [
- "spile",
- "spile-relay",
- "spile-toml",
- "tempfile",
- "toml",
-]
-
-[[package]]
-name = "spile-relay"
-version = "0.1.0"
-dependencies = [
- "aws-lc-rs",
- "base64",
- "getrandom 0.3.4",
- "rcgen",
- "rustix",
- "rustls",
- "rustls-pki-types",
- "spile",
- "spile-relay",
- "tempfile",
- "time",
- "webpki-roots",
-]
-
-[[package]]
-name = "spile-testkit"
-version = "0.1.0"
-dependencies = [
- "base64",
- "rcgen",
- "rustls",
- "spile",
- "spile-relay",
- "tempfile",
-]
-
-[[package]]
-name = "spile-toml"
-version = "0.1.0"
-dependencies = [
- "jsonschema",
- "proptest",
- "serde",
- "serde_json",
- "spile",
- "toml",
- "toml_edit",
-]
 
 [[package]]
 name = "strum"

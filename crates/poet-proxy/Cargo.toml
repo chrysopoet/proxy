@@ -1,0 +1,11 @@
+[package]
+name = "poet-proxy"
+description = "The network rules of a confined program: allowed hosts and patterns, secrets bound to hosts, placeholders, decisions and refusals that name the policy line."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
