@@ -125,7 +125,7 @@ Run `cargo test -p spile-consumer --test consumer a_relay` for the [complete exa
 ## Explore further
 
 - **Library docs:** `cargo doc --no-deps --open` in the clone. For command help run `spile --help`.
-- **Decisions:** [`docs/adr/`](docs/adr/), starting with [ADR d4ka](docs/adr/2026-12-09-124412-d4ka-spile-the-egress-relay-as-its-own-product.md).
+- **Decisions:** [`docs/adr/`](docs/adr/), starting with [egress-relay](docs/adr/egress-relay.md).
 - **Crates:** in [`crates/`](crates/): [`spile`](crates/spile/README.md) the core, [`spile-relay`](crates/spile-relay/README.md) the Unix relay, [`spile-toml`](crates/spile-toml/README.md) the network section in TOML, and [`spile-consumer`](crates/spile-consumer/README.md) the tests that use the libraries as another product would.
 
 ## License

@@ -30,7 +30,7 @@ namespace = "chrysopoet/spile"
 id = "chrysopoet/spile/relay-windows"
 horizon = "later"
 title = "The relay on Windows"
-adr = ["chrysopoet/spile/d4ka"]
+adr = ["chrysopoet/spile/egress-relay"]
 design = '''
 Verify the authenticated IPv4 loopback listener on a Windows machine. Run the shared listener contract, check proxy authentication, run the CLI with allowed and denied destinations and verify cleanup. The implementation uses a per-run password. Only the macOS run has been verified.
 '''

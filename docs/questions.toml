@@ -3,17 +3,17 @@
 
 [[question]]
 id = "Q1"
-adr = "chrysopoet/spile/d4ka"
+adr = "chrysopoet/spile/egress-relay"
 state = "answered"
 answered = 2026-12-09
 text = '''
-**Whether the host port and socket links move with the relay.** They are carried by the same code today, but which port a program may reach is the caller's grant. Answered on 2026-12-09: they stay with the product that grants them. Recorded in ADR d4ka. (From ADR d4ka.)
+**Whether the host port and socket links move with the relay.** They are carried by the same code today, but which port a program may reach is the caller's grant. Answered on 2026-12-09: they stay with the product that grants them. Recorded in ADR egress-relay.
 '''
 
 [[question]]
 id = "Q2"
-adr = "chrysopoet/spile/d4ka"
+adr = "chrysopoet/spile/egress-relay"
 state = "open"
 text = '''
-**Whether the command reads secrets from the system's keychain** as well as from the environment. Decided when a person needs it. (From ADR d4ka.)
+**Whether the command reads secrets from the system's keychain** as well as from the environment. Decided when a person needs it. (From ADR egress-relay.)
 '''

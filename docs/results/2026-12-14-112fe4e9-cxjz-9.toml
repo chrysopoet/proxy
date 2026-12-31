@@ -1,5 +1,5 @@
 date = "2026-12-14"
 rev = "112fe4e93d585564f8826dc3e268a5b3c2fab489"
-claim = "chrysopoet/spile/8w8w/c10"
+claim = "chrysopoet/spile/network-policy/c10"
 check = "test crates/spile-toml/tests/properties.rs::a_changed_section_never_panics_the_parser"
 status = "pass"
