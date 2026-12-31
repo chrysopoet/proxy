@@ -3,10 +3,8 @@
 Stage: public.
 
 ## Architecture
-- `chrysopoet/spile/d4ka` [product]: spile: the egress relay as its own product — **Stage:** incubating.
-- `chrysopoet/spile/8w8w` [interfaces]: The network section: its format, and a parser that takes it from the caller's TOML table — ### The format
-- `chrysopoet/spile/zq9g` [quality]: Run programs under an explicit egress policy from the CLI — Exercise the command through the same policy and result contract as the library.
-- `chrysopoet/spile/2yk6` [interfaces]: Authorize composed lookups at the relay boundary — Offer a one-shot HTTPS metadata lookup from the relay library. The trusted caller supplies rules, an exact host and the name of a bound credential. The adapter checks both grant...
+- `chrysopoet/spile/egress-relay` [product]: Standalone Secret-Substituting Egress Relay — `spile` is a standalone egress allowlist relay and CLI (`spile run`, `spile schema`) that governs outbound HTTP/HTTPS access for confined or cooperating programs. It denies all ...
+- `chrysopoet/spile/network-policy` [interfaces]: TOML Network Policy Section and Schema — `spile` owns the single canonical format, parser, and JSON Schema for network policy sections (`hosts` and `[[secrets]]`) so callers never duplicate host-matching or policy-pars...
 
 ## Open Questions
 - Q1, Q2

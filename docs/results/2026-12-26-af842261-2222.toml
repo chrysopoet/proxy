@@ -1,5 +1,0 @@
-date = "2026-12-26"
-rev = "af842261f79373ba134e6a6d4ef54fbedb3cafb3"
-claim = "chrysopoet/spile/d4ka/c1"
-check = "test crates/spile-testkit/tests/listeners.rs::listener_contract"
-status = "pass"

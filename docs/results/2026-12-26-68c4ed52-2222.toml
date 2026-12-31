@@ -1,5 +1,0 @@
-date = "2026-12-26"
-rev = "68c4ed522f947c48b07567771085cac7f42da23e"
-claim = "chrysopoet/spile/2yk6/c1"
-check = "test crates/spile-testkit/tests/operations.rs::composed_lookup"
-status = "pass"
