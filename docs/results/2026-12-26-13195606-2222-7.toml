@@ -1,5 +1,0 @@
-date = "2026-12-26"
-rev = "131956061e1fdb95318023130f88b8fada00bbae"
-claim = "chrysopoet/spile/egress-relay/c10"
-check = "test crates/spile-testkit/tests/operations.rs::proxy_route"
-status = "pass"

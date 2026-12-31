@@ -1,5 +1,0 @@
-date = "2026-12-26"
-rev = "b03893133db5de9c2cc1936848665af59c88dd98"
-claim = "chrysopoet/spile/egress-relay/c2"
-check = "test crates/spile-testkit/tests/git.rs::git_headers"
-status = "pass"
