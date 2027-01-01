@@ -1,10 +1,11 @@
 //! Upstream failures on a real loopback proxy.
+mod common;
+
 use base64::prelude::{Engine, BASE64_STANDARD};
 use poet_proxy::{HostRule, Rules};
 use poet_proxy_relay::Relays;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::Arc;
 use std::time::Duration;
 
 fn request(addr: std::net::SocketAddr, scheme: &str) -> String {
@@ -57,19 +58,10 @@ fn stalled() {
 fn untrusted_certificate() {
     let origin = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = origin.local_addr().unwrap();
-    let cert = rcgen::generate_simple_self_signed(vec!["ok.test".to_owned()]).unwrap();
-    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der());
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::aws_lc_rs::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(vec![cert.cert.der().clone()], key.into())
-    .unwrap();
+    let (_, config) = common::self_signed_server("ok.test");
     let worker = std::thread::spawn(move || {
         let (mut socket, _) = origin.accept().unwrap();
-        let mut server = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        let mut server = rustls::ServerConnection::new(config).unwrap();
         assert!(server.complete_io(&mut socket).is_err());
     });
     let result = request(addr, "https");

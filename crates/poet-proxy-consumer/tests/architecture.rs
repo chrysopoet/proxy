@@ -116,14 +116,26 @@ fn only_the_toml_format_takes_the_toml_and_serde_crates() {
     }
 }
 
+fn collect_rust_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            collect_rust_files(&path, out);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
 #[test]
 fn no_crate_has_unsafe_code() {
     for (name, _) in manifests() {
-        let Ok(sources) = fs::read_dir(crates_dir().join(&name).join("src")) else {
-            continue;
-        };
-        for source in sources {
-            let path = source.unwrap().path();
+        let mut sources = Vec::new();
+        collect_rust_files(&crates_dir().join(&name).join("src"), &mut sources);
+        for path in sources {
             let text = fs::read_to_string(&path).unwrap();
             assert!(
                 !text.lines().any(|line| !line.trim_start().starts_with("//")

@@ -1,6 +1,17 @@
-use super::*;
+use std::io::{self, Read, Write};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::Receiver;
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+
 use base64::prelude::{Engine, BASE64_STANDARD};
-use std::net::TcpListener;
+use poet_proxy::{Decision, Rules};
+
+use crate::serve::accept_until_stopped;
+use crate::{Relays, Shared, IO_TIMEOUT};
 
 pub(super) trait Client: Read + Write + Send + Sized + 'static {
     fn configure(&self) -> io::Result<()>;

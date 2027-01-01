@@ -8,10 +8,12 @@ use poet_proxy::{placeholder, HostRule, Rules, Secret};
 use poet_proxy_relay::Relays;
 
 const PREFIX: &str = "POET_PROXY_PLACEHOLDER_";
+const VERSION: &str = concat!("poet-proxy ", env!("CARGO_PKG_VERSION"));
 const HELP: &str =
     "poet-proxy run --allow HOST [--allow HOST...] [--port N] [--json] -- PROGRAM [ARGS...]
 poet-proxy run --policy FILE [--port N] [--json] -- PROGRAM [ARGS...]
 poet-proxy schema
+poet-proxy --version
 poet-proxy --help
 
 Pass --allow HOST (repeatable) for a zero-config allowlist, or --policy FILE
@@ -27,70 +29,141 @@ const USAGE: Failure = (2, "invalid arguments, see poet-proxy --help");
 const POLICY: Failure = (2, "invalid policy or missing secret");
 const RELAY: Failure = (1, "cannot start proxy");
 
-fn main() -> ExitCode {
-    let args: Vec<_> = env::args_os().skip(1).collect();
-    let json = args
-        .iter()
-        .take_while(|a| *a != "--")
-        .any(|a| a == "--json");
-    match execute(&args, json) {
-        Ok(code) => code.into(),
-        Err((code, message)) => {
-            if json {
-                println!(r#"{{"exit":{code},"error":"{message}","decisions":[]}}"#);
-            } else {
-                eprintln!("poet-proxy: {message}");
-            }
-            code.into()
-        }
-    }
+enum Action<'a> {
+    Help,
+    Version,
+    Schema,
+    Run(RunOptions<'a>),
 }
 
-fn execute(args: &[OsString], json: bool) -> Result<u8, Failure> {
-    match args {
-        [cmd] if cmd == "--help" || cmd == "help" || cmd == "-h" => {
+struct RunOptions<'a> {
+    policy: Option<&'a OsString>,
+    allow: Vec<&'a OsString>,
+    port: u16,
+    json: bool,
+    program: &'a OsString,
+    argv: &'a [OsString],
+}
+
+fn main() -> ExitCode {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    match parse_args(&args) {
+        Ok(Action::Help) => {
             println!("{HELP}");
-            return Ok(0);
+            ExitCode::SUCCESS
         }
-        [cmd] if cmd == "schema" => {
+        Ok(Action::Version) => {
+            println!("{VERSION}");
+            ExitCode::SUCCESS
+        }
+        Ok(Action::Schema) => {
             println!(
                 r#"{{"input":{},"output":{{"exit":"integer","decisions":"array","error":"optional string"}}}}"#,
                 poet_proxy_toml::schema()
             );
-            return Ok(0);
+            ExitCode::SUCCESS
         }
-        [cmd, ..] if cmd == "run" => {}
-        _ => return Err(USAGE),
-    }
-    let split = args.iter().position(|a| a == "--").ok_or(USAGE)?;
-    let mut flags = args[1..split].iter();
-    let mut file = None;
-    let mut allow = Vec::new();
-    let mut port = None;
-    let mut seen_json = false;
-    while let Some(flag) = flags.next() {
-        match flag.to_str() {
-            Some("--policy") if file.is_none() => file = Some(flags.next().ok_or(USAGE)?),
-            Some("--allow") => allow.push(flags.next().ok_or(USAGE)?),
-            Some("--port") if port.is_none() => {
-                port = Some(
-                    flags
-                        .next()
-                        .and_then(|n| n.to_str()?.parse().ok())
-                        .ok_or(USAGE)?,
-                );
+        Ok(Action::Run(options)) => {
+            let json = options.json;
+            match run(options) {
+                Ok(code) => code.into(),
+                Err(failure) => report_failure(json, failure),
             }
-            Some("--json") if !seen_json => seen_json = true,
-            _ => return Err(USAGE),
         }
+        Err((json, failure)) => report_failure(json, failure),
     }
-    if file.is_some() == !allow.is_empty() {
-        return Err(USAGE);
+}
+
+fn report_failure(json: bool, (code, message): Failure) -> ExitCode {
+    if json {
+        println!("{}", poet_proxy_toml::report_error(code, message));
+    } else {
+        eprintln!("poet-proxy: {message}");
     }
-    let (program, argv) = args[split + 1..].split_first().ok_or(USAGE)?;
-    let mut child = Command::new(program);
-    child.args(argv);
-    let rules = if let Some(path) = file {
+    code.into()
+}
+
+fn parse_args(args: &[OsString]) -> Result<Action<'_>, (bool, Failure)> {
+    match args {
+        [cmd] if cmd == "--help" || cmd == "help" || cmd == "-h" => Ok(Action::Help),
+        [cmd] if cmd == "--version" || cmd == "-V" => Ok(Action::Version),
+        [cmd] if cmd == "schema" => Ok(Action::Schema),
+        [cmd, sub] if cmd == "help" && sub == "run" => Ok(Action::Help),
+        [cmd, rest @ ..] if cmd == "run" => parse_run(rest),
+        _ => Err((false, USAGE)),
+    }
+}
+
+fn parse_run(rest: &[OsString]) -> Result<Action<'_>, (bool, Failure)> {
+    let mut policy: Option<&OsString> = None;
+    let mut allow: Vec<&OsString> = Vec::new();
+    let mut port: Option<u16> = None;
+    let mut json = false;
+    let mut invalid = false;
+    let mut command: Option<(&OsString, &[OsString])> = None;
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].to_str() {
+            Some("--") => {
+                if let Some((program, argv)) = rest[i + 1..].split_first() {
+                    command = Some((program, argv));
+                } else {
+                    invalid = true;
+                }
+                break;
+            }
+            Some("--help" | "-h") => return Ok(Action::Help),
+            Some("--policy") => {
+                i += 1;
+                match rest.get(i) {
+                    Some(value) if policy.is_none() => policy = Some(value),
+                    _ => invalid = true,
+                }
+            }
+            Some("--allow") => {
+                i += 1;
+                match rest.get(i) {
+                    Some(value) => allow.push(value),
+                    None => invalid = true,
+                }
+            }
+            Some("--port") => {
+                i += 1;
+                match rest.get(i).and_then(|n| n.to_str()?.parse().ok()) {
+                    Some(parsed) if port.is_none() => port = Some(parsed),
+                    _ => invalid = true,
+                }
+            }
+            Some("--json") => {
+                if json {
+                    invalid = true;
+                }
+                json = true;
+            }
+            _ => invalid = true,
+        }
+        i += 1;
+    }
+    if invalid || policy.is_some() == !allow.is_empty() {
+        return Err((json, USAGE));
+    }
+    let Some((program, argv)) = command else {
+        return Err((json, USAGE));
+    };
+    Ok(Action::Run(RunOptions {
+        policy,
+        allow,
+        port: port.unwrap_or_default(),
+        json,
+        program,
+        argv,
+    }))
+}
+
+fn run(options: RunOptions<'_>) -> Result<u8, Failure> {
+    let mut child = Command::new(options.program);
+    child.args(options.argv);
+    let rules = if let Some(path) = options.policy {
         let text = fs::read_to_string(path).map_err(|_| POLICY)?;
         let section = poet_proxy_toml::parse(&text).map_err(|_| POLICY)?;
         let mut secrets = Vec::new();
@@ -105,7 +178,8 @@ fn execute(args: &[OsString], json: bool) -> Result<u8, Failure> {
         }
         section.into_rules(secrets).map_err(|_| POLICY)?
     } else {
-        let hosts = allow
+        let hosts = options
+            .allow
             .into_iter()
             .map(|value| {
                 let text = value.to_str().ok_or(POLICY)?;
@@ -115,7 +189,7 @@ fn execute(args: &[OsString], json: bool) -> Result<u8, Failure> {
         Rules::new(hosts, vec![], vec![]).map_err(|_| POLICY)?
     };
     let relay = Relays::new(env::temp_dir(), PREFIX)
-        .loopback(&rules, port.unwrap_or_default())
+        .loopback(&rules, options.port)
         .map_err(|_| RELAY)?;
     for key in [
         "http_proxy",
@@ -143,14 +217,14 @@ fn execute(args: &[OsString], json: bool) -> Result<u8, Failure> {
         }
         anchor = Some(file);
     }
-    if json {
+    if options.json {
         child.stdout(Stdio::from(std::io::stderr()));
     }
     let status = child.status().map_err(|_| (1, "cannot run program"))?;
     drop(anchor);
     let exit = status.code().unwrap_or(1) as u8;
     let decisions = relay.close();
-    if json {
+    if options.json {
         println!("{}", poet_proxy_toml::report(exit, &decisions));
     } else {
         for d in decisions {

@@ -1,4 +1,4 @@
-"""One local transaction pair. Ledgerbook owns scheduling, collection and repeats."""
+"""One local transaction pair. poet-eval owns scheduling, collection and repeats."""
 import base64
 import contextlib
 import http.client

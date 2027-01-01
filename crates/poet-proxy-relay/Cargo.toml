@@ -15,7 +15,6 @@ getrandom = "0.3"
 poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
 tempfile = "3"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-rustls-pki-types = "1"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 webpki-roots = "1"
 time = "0.3"
@@ -31,6 +30,4 @@ test-stand-ins = []
 [dev-dependencies]
 # This crate's own tests use the feature above.
 poet-proxy-relay = { path = ".", features = ["test-stand-ins"] }
-tempfile = "3"
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+poet-proxy-testkit = { path = "../poet-proxy-testkit" }

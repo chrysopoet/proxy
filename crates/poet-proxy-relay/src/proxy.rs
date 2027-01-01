@@ -1,4 +1,5 @@
-use super::{operation::Id, read_head, Relays, CONNECT_TIMEOUT, IO_TIMEOUT};
+use crate::http::{read_head, HEAD_LIMIT};
+use crate::{operation::Id, Relays, CONNECT_TIMEOUT, IO_TIMEOUT};
 use base64::prelude::{Engine, BASE64_STANDARD};
 use poet_proxy::Secret;
 use std::io::{self, Write};
@@ -88,7 +89,7 @@ impl Proxy {
             return Err(io::Error::other("missing CONNECT response"));
         };
         if !rest.is_empty()
-            || head.len() > super::HEAD_LIMIT
+            || head.len() > HEAD_LIMIT
             || !(head.starts_with(b"HTTP/1.1 200 ") || head.starts_with(b"HTTP/1.0 200 "))
         {
             return Err(io::Error::other("invalid CONNECT response"));
