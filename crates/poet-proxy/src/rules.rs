@@ -14,26 +14,87 @@ const MAX_HOST: usize = 253;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Host(String);
 
+/// Byte class table for host validation:
+/// 0 = invalid, 1 = lower/digit, 2 = upper, 3 = hyphen, 4 = dot.
+const HOST_BYTE_CLASS: [u8; 256] = {
+    let mut t = [0u8; 256];
+    let mut i = b'a' as usize;
+    while i <= b'z' as usize {
+        t[i] = 1;
+        i += 1;
+    }
+    let mut i = b'0' as usize;
+    while i <= b'9' as usize {
+        t[i] = 1;
+        i += 1;
+    }
+    let mut i = b'A' as usize;
+    while i <= b'Z' as usize {
+        t[i] = 2;
+        i += 1;
+    }
+    t[b'-' as usize] = 3;
+    t[b'.' as usize] = 4;
+    t
+};
+
+/// Validate a host name in one table-driven pass, returning `Some(has_uppercase)` if valid.
+fn validate_host_bytes(bytes: &[u8]) -> Option<bool> {
+    if bytes.is_empty() || bytes.len() > MAX_HOST {
+        return None;
+    }
+    let mut label_len = 0usize;
+    let mut has_upper = false;
+    let mut prev_class = 0u8;
+    for &b in bytes {
+        let cls = HOST_BYTE_CLASS[b as usize];
+        match cls {
+            1 => {
+                label_len += 1;
+                if label_len > 63 {
+                    return None;
+                }
+            }
+            2 => {
+                has_upper = true;
+                label_len += 1;
+                if label_len > 63 {
+                    return None;
+                }
+            }
+            3 => {
+                if label_len == 0 {
+                    return None;
+                }
+                label_len += 1;
+                if label_len > 63 {
+                    return None;
+                }
+            }
+            4 => {
+                if label_len == 0 || prev_class == 3 {
+                    return None;
+                }
+                label_len = 0;
+            }
+            _ => return None,
+        }
+        prev_class = cls;
+    }
+    if label_len == 0 || prev_class == 3 {
+        return None;
+    }
+    Some(has_upper)
+}
+
 impl Host {
     /// Checks and makes a host name: letters, digits, `-` and `.`, and labels that are not empty and
     /// do not start or end with `-`. A name is compared without case.
     pub fn new(name: &str) -> Result<Host, Error> {
-        let lower = name.to_ascii_lowercase();
-        let valid = !lower.is_empty()
-            && lower.len() <= MAX_HOST
-            && lower.split('.').all(|label| {
-                !label.is_empty()
-                    && label.len() <= 63
-                    && !label.starts_with('-')
-                    && !label.ends_with('-')
-                    && label
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            });
-        if valid {
-            Ok(Host(lower))
-        } else {
-            Err(Error::BadHost(name.to_string()))
+        match validate_host_bytes(name.as_bytes()) {
+            Some(false) => Ok(Host(name.to_owned())),
+            Some(true) => Ok(Host(name.to_ascii_lowercase())),
+            None => Err(Error::BadHost(name.to_string())),
         }
     }
 
@@ -47,7 +108,10 @@ impl Host {
             }
             _ => value,
         };
-        Host::new(name).ok()
+        match validate_host_bytes(name.as_bytes())? {
+            false => Some(Host(name.to_owned())),
+            true => Some(Host(name.to_ascii_lowercase())),
+        }
     }
 
     /// The host name.
@@ -263,17 +327,60 @@ pub struct Decision {
     pub substitutions: usize,
 }
 
+const INDEX_HOST_THRESHOLD: usize = 16;
+const INDEX_BINDING_THRESHOLD: usize = 4;
+
+#[derive(Clone)]
+struct RulesIndex {
+    exact_names: std::collections::HashSet<String>,
+    suffix_order: std::collections::HashMap<String, usize>,
+    has_any: bool,
+    bound_by_host: std::collections::HashMap<String, Vec<usize>>,
+}
+
 /// The network rules of a confined program: which hosts it may reach, and which secrets go to which of them.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Default)]
 pub struct Rules {
     hosts: Vec<HostRule>,
     bindings: Vec<SecretBinding>,
     secrets: Vec<Secret>,
+    index: Option<RulesIndex>,
+}
+
+impl PartialEq for Rules {
+    fn eq(&self, other: &Self) -> bool {
+        self.hosts == other.hosts
+            && self.bindings == other.bindings
+            && self.secrets == other.secrets
+    }
+}
+
+impl Eq for Rules {}
+
+impl fmt::Debug for Rules {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rules")
+            .field("hosts", &self.hosts)
+            .field("bindings", &self.bindings)
+            .field("secrets", &self.secrets)
+            .finish()
+    }
 }
 
 impl Rules {
     /// Resolve one exact binding for a trusted adapter, without placeholder expansion.
     pub fn bound_secret(&self, host: &Host, name: &str) -> Option<&Secret> {
+        if let Some(index) = &self.index {
+            let indices = index
+                .bound_by_host
+                .get(host.as_str())
+                .map_or(&[][..], Vec::as_slice);
+            return indices
+                .iter()
+                .copied()
+                .map(|idx| &self.secrets[idx])
+                .find(|s| s.name() == name);
+        }
         self.bindings
             .iter()
             .find(|b| b.name == name && b.hosts.contains(host))?;
@@ -287,25 +394,87 @@ impl Rules {
         bindings: Vec<SecretBinding>,
         secrets: Vec<Secret>,
     ) -> Result<Rules, Error> {
+        if hosts.len() <= INDEX_HOST_THRESHOLD && bindings.len() <= INDEX_BINDING_THRESHOLD {
+            for binding in &bindings {
+                if !secrets.iter().any(|secret| secret.name == binding.name) {
+                    return Err(Error::SecretMissing {
+                        name: binding.name.clone(),
+                    });
+                }
+                for host in &binding.hosts {
+                    if !hosts
+                        .iter()
+                        .any(|rule| matches!(rule, HostRule::Name(name) if name == host))
+                    {
+                        return Err(Error::BindingOutsideHosts {
+                            secret: binding.name.clone(),
+                            host: host.as_str().to_string(),
+                        });
+                    }
+                }
+            }
+            return Ok(Rules {
+                hosts,
+                bindings,
+                secrets,
+                index: None,
+            });
+        }
+
+        let mut exact_names = std::collections::HashSet::with_capacity(hosts.len());
+        let mut suffix_order = std::collections::HashMap::new();
+        let mut has_any = false;
+        for (rule_idx, rule) in hosts.iter().enumerate() {
+            match rule {
+                HostRule::Name(h) => {
+                    exact_names.insert(h.as_str().to_owned());
+                }
+                HostRule::Suffix(h) => {
+                    suffix_order
+                        .entry(h.as_str().to_owned())
+                        .or_insert(rule_idx);
+                }
+                HostRule::Any => has_any = true,
+            }
+        }
+
+        let mut bound_by_host: std::collections::HashMap<String, Vec<usize>> =
+            std::collections::HashMap::with_capacity(bindings.len());
         for binding in &bindings {
-            if !secrets.iter().any(|secret| secret.name == binding.name) {
+            let Some(secret_idx) = secrets
+                .iter()
+                .position(|secret| secret.name == binding.name)
+            else {
                 return Err(Error::SecretMissing {
                     name: binding.name.clone(),
                 });
-            }
-            for host in &binding.hosts {
-                if !hosts.contains(&HostRule::Name(host.clone())) {
+            };
+            for (pos, host) in binding.hosts.iter().enumerate() {
+                if !exact_names.contains(host.as_str()) {
                     return Err(Error::BindingOutsideHosts {
                         secret: binding.name.clone(),
                         host: host.as_str().to_string(),
                     });
                 }
+                if !binding.hosts[..pos].contains(host) {
+                    bound_by_host
+                        .entry(host.as_str().to_owned())
+                        .or_default()
+                        .push(secret_idx);
+                }
             }
         }
+
         Ok(Rules {
             hosts,
             bindings,
             secrets,
+            index: Some(RulesIndex {
+                exact_names,
+                suffix_order,
+                has_any,
+                bound_by_host,
+            }),
         })
     }
 
@@ -322,16 +491,94 @@ impl Rules {
     /// The entry that allows `host`, as written: a name is preferred to a pattern. `None` when no
     /// entry allows it.
     pub fn allowing(&self, host: &Host) -> Option<String> {
-        // The most exact entry names the host: a name, then a pattern, then `*`.
-        self.hosts
+        if let Some(index) = &self.index {
+            let name = host.as_str();
+            if index.exact_names.contains(name) {
+                return Some(name.to_owned());
+            }
+            if !index.suffix_order.is_empty() {
+                let bytes = name.as_bytes();
+                let mut best: Option<(usize, &str)> = None;
+                for (i, &b) in bytes.iter().enumerate() {
+                    if b == b'.' {
+                        let cand = &name[i + 1..];
+                        if let Some(&order) = index.suffix_order.get(cand) {
+                            if best.is_none_or(|(best_ord, _)| order < best_ord) {
+                                best = Some((order, cand));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, suffix)) = best {
+                    let mut out = String::with_capacity(suffix.len() + 2);
+                    out.push_str("*.");
+                    out.push_str(suffix);
+                    return Some(out);
+                }
+            }
+            if index.has_any {
+                return Some("*".to_owned());
+            }
+            return None;
+        }
+        // Small policy fast path: zero extra index allocations.
+        let mut best_suffix: Option<&Host> = None;
+        let mut has_any = false;
+        for rule in &self.hosts {
+            match rule {
+                HostRule::Name(name) if name == host => return Some(host.as_str().to_owned()),
+                HostRule::Suffix(suffix) if best_suffix.is_none() && rule.matches(host) => {
+                    best_suffix = Some(suffix);
+                }
+                HostRule::Any => has_any = true,
+                _ => {}
+            }
+        }
+        if let Some(suffix) = best_suffix {
+            let s = suffix.as_str();
+            let mut out = String::with_capacity(s.len() + 2);
+            out.push_str("*.");
+            out.push_str(s);
+            return Some(out);
+        }
+        if has_any {
+            return Some("*".to_owned());
+        }
+        None
+    }
+
+    fn is_allowed(&self, host: &Host) -> bool {
+        if let Some(index) = &self.index {
+            if index.has_any {
+                return true;
+            }
+            let name = host.as_str();
+            if index.exact_names.contains(name) {
+                return true;
+            }
+            if !index.suffix_order.is_empty() {
+                let bytes = name.as_bytes();
+                for (i, &b) in bytes.iter().enumerate() {
+                    if b == b'.' && index.suffix_order.contains_key(&name[i + 1..]) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        self.hosts.iter().any(|rule| rule.matches(host))
+    }
+
+    fn is_bound_host(&self, host: &Host) -> bool {
+        if self.bindings.is_empty() {
+            return false;
+        }
+        if let Some(index) = &self.index {
+            return index.bound_by_host.contains_key(host.as_str());
+        }
+        self.bindings
             .iter()
-            .filter(|rule| rule.matches(host))
-            .min_by_key(|rule| match rule {
-                HostRule::Name(_) => 0,
-                HostRule::Suffix(_) => 1,
-                HostRule::Any => 2,
-            })
-            .map(HostRule::text)
+            .any(|binding| binding.hosts.contains(host))
     }
 
     /// The decision for a request to `host`, port `port`, for `path` (the query is not kept). The
@@ -339,10 +586,14 @@ impl Rules {
     /// request it forwards.
     pub fn decide(&self, host: &Host, port: u16, path: &str) -> Decision {
         let allowed_by = self.allowing(host);
+        let clean_path = match path.split_once('?') {
+            Some((prefix, _)) => prefix,
+            None => path,
+        };
         Decision {
             host: host.as_str().to_string(),
             port,
-            path: path.split('?').next().unwrap_or("").to_string(),
+            path: clean_path.to_owned(),
             allowed: allowed_by.is_some(),
             allowed_by,
             address: None,
@@ -354,17 +605,13 @@ impl Rules {
     /// applies is the answer: a host not allowed, a port other than 443, or a host with a secret bound,
     /// which needs inspection that a tunnel does not have.
     pub fn tunnel(&self, host: &Host, port: u16) -> Tunnel {
-        if self.allowing(host).is_none() {
+        if !self.is_allowed(host) {
             return Tunnel::NotAllowed;
         }
         if port != TUNNEL_PORT {
             return Tunnel::PortRefused;
         }
-        if self
-            .bindings
-            .iter()
-            .any(|binding| binding.hosts.contains(host))
-        {
+        if self.is_bound_host(host) {
             return Tunnel::NeedsInspection;
         }
         Tunnel::Open
@@ -373,13 +620,17 @@ impl Rules {
     /// The decision for a tunnel: allowed exactly when [`Rules::tunnel`] says so. A tunnel has
     /// no path.
     pub fn tunnel_decision(&self, host: &Host, port: u16) -> Decision {
-        let open = self.tunnel(host, port) == Tunnel::Open;
+        let allowed_by = if port != TUNNEL_PORT || self.is_bound_host(host) {
+            None
+        } else {
+            self.allowing(host)
+        };
         Decision {
             host: host.as_str().to_string(),
             port,
             path: String::new(),
-            allowed: open,
-            allowed_by: if open { self.allowing(host) } else { None },
+            allowed: allowed_by.is_some(),
+            allowed_by,
             address: None,
             substitutions: 0,
         }
@@ -414,7 +665,7 @@ impl Rules {
     /// policy line that would allow it, or `null` when the host is allowed and a line cannot help.
     /// Host names need no escaping; the line's quotes are escaped.
     pub fn denied_body(&self, host: &Host) -> String {
-        let line = if self.allowing(host).is_some() {
+        let line = if self.is_allowed(host) {
             "null".to_string()
         } else {
             format!(
@@ -446,12 +697,13 @@ impl Rules {
     /// a `hosts` line could allow. A refusal of an allowed host (a port, a mismatched header) is
     /// not one, and neither is a refusal of a private address, which no line can allow.
     pub fn refused_hosts(&self, decisions: &[Decision]) -> Vec<Host> {
-        let mut hosts: Vec<Host> = vec![];
+        let mut hosts: Vec<Host> = Vec::new();
+        let mut seen: std::collections::HashSet<Host> = std::collections::HashSet::new();
         for decision in decisions.iter().filter(|decision| {
             !decision.allowed && !decision.address.is_some_and(|address| !is_public(address))
         }) {
             if let Ok(host) = Host::new(&decision.host) {
-                if self.allowing(&host).is_none() && !hosts.contains(&host) {
+                if !self.is_allowed(&host) && seen.insert(host.clone()) {
                     hosts.push(host);
                 }
             }
@@ -463,56 +715,114 @@ impl Rules {
     /// in the `Authorization` header only, and how many were replaced. A placeholder anywhere else, or
     /// for a host the secret is not bound to, is forwarded unchanged.
     pub fn substitute(&self, prefix: &str, host: &Host, head: &[u8]) -> (Vec<u8>, usize) {
-        let mut out = Vec::with_capacity(head.len());
-        let mut count = 0;
-        for line in head.split_inclusive(|byte| *byte == b'\n') {
-            let is_authorization =
-                line.len() >= 14 && line[..14].eq_ignore_ascii_case(b"authorization:");
-            if !is_authorization {
-                out.extend_from_slice(line);
-                continue;
+        if self.bindings.is_empty() {
+            return (head.to_vec(), 0);
+        }
+        let small_indices: Vec<usize>;
+        let secret_indices: &[usize] = if let Some(index) = &self.index {
+            match index.bound_by_host.get(host.as_str()) {
+                Some(indices) => indices.as_slice(),
+                None => return (head.to_vec(), 0),
             }
-            let mut line = line.to_vec();
-            for binding in self
+        } else {
+            if !self.bindings.iter().any(|b| b.hosts.contains(host)) {
+                return (head.to_vec(), 0);
+            }
+            small_indices = self
                 .bindings
                 .iter()
-                .filter(|binding| binding.hosts.contains(host))
+                .filter(|b| b.hosts.contains(host))
+                .filter_map(|b| self.secrets.iter().position(|s| s.name == b.name))
+                .collect();
+            &small_indices
+        };
+
+        let mut out: Option<Vec<u8>> = None;
+        let mut copied_until = 0usize;
+        let mut count = 0usize;
+        let mut needle = Vec::new();
+        let mut offset = 0usize;
+        while offset < head.len() {
+            let line_end = match head[offset..].iter().position(|&b| b == b'\n') {
+                Some(rel) => offset + rel + 1,
+                None => head.len(),
+            };
+            let line = &head[offset..line_end];
+            if line.len() >= 14
+                && (line[0] | 0x20) == b'a'
+                && line[..14].eq_ignore_ascii_case(b"authorization:")
             {
-                let Some(secret) = self
-                    .secrets
-                    .iter()
-                    .find(|secret| secret.name == binding.name)
-                else {
-                    continue;
-                };
-                let (replaced, n) = replace_all(
-                    &line,
-                    placeholder(prefix, &binding.name).as_bytes(),
-                    secret.value(),
-                );
-                line = replaced;
-                count += n;
+                let mut owned: Option<Vec<u8>> = None;
+                for &idx in secret_indices {
+                    let secret = &self.secrets[idx];
+                    needle.clear();
+                    needle.extend_from_slice(prefix.as_bytes());
+                    needle.extend_from_slice(secret.name().as_bytes());
+                    let cur: &[u8] = owned.as_deref().unwrap_or(line);
+                    if let Some((replaced, n)) =
+                        replace_all_if_present(cur, &needle, secret.value())
+                    {
+                        owned = Some(replaced);
+                        count += n;
+                    }
+                }
+                if let Some(replaced_line) = owned {
+                    let buf = out.get_or_insert_with(|| Vec::with_capacity(head.len()));
+                    buf.extend_from_slice(&head[copied_until..offset]);
+                    buf.extend_from_slice(&replaced_line);
+                    copied_until = line_end;
+                }
             }
-            out.extend_from_slice(&line);
+            offset = line_end;
         }
-        (out, count)
+        match out {
+            Some(mut buf) => {
+                buf.extend_from_slice(&head[copied_until..]);
+                (buf, count)
+            }
+            None => (head.to_vec(), 0),
+        }
     }
 }
 
-fn replace_all(text: &[u8], from: &[u8], to: &[u8]) -> (Vec<u8>, usize) {
-    let mut out = Vec::with_capacity(text.len());
-    let (mut i, mut count) = (0, 0);
-    while i < text.len() {
-        if text[i..].starts_with(from) {
-            out.extend_from_slice(to);
-            i += from.len();
-            count += 1;
-        } else {
-            out.push(text[i]);
-            i += 1;
-        }
+fn replace_all_if_present(text: &[u8], from: &[u8], to: &[u8]) -> Option<(Vec<u8>, usize)> {
+    let first = *from.first()?;
+    if text.len() < from.len() {
+        return None;
     }
-    (out, count)
+    let first_match = find_subslice(text, from, first)?;
+    let mut out = Vec::with_capacity(text.len());
+    out.extend_from_slice(&text[..first_match]);
+    out.extend_from_slice(to);
+    let mut count = 1usize;
+    let mut pos = first_match + from.len();
+    while let Some(rel) = find_subslice(&text[pos..], from, first) {
+        let m = pos + rel;
+        out.extend_from_slice(&text[pos..m]);
+        out.extend_from_slice(to);
+        count += 1;
+        pos = m + from.len();
+    }
+    out.extend_from_slice(&text[pos..]);
+    Some((out, count))
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8], first: u8) -> Option<usize> {
+    let nlen = needle.len();
+    if haystack.len() < nlen {
+        return None;
+    }
+    let limit = haystack.len() - nlen + 1;
+    let mut i = 0;
+    while i < limit {
+        let rel = haystack[i..limit].iter().position(|&b| b == first)?;
+        let pos = i + rel;
+        if &haystack[pos..pos + nlen] == needle {
+            return Some(pos);
+        }
+        i = pos + 1;
+    }
+    None
 }
 
 /// The port of a tunnel (`CONNECT`) that is allowed: HTTPS.
@@ -976,5 +1286,75 @@ mod tests {
             Rules::private_body(&host("internal.example")),
             "{\"code\":\"egress_denied\",\"host\":\"internal.example\",\"policy_line\":null}"
         );
+    }
+
+    #[test]
+    fn indexed_rules_preserve_suffix_tie_breaking_and_debug_redaction() {
+        let mut hosts_outer = vec![
+            HostRule::Any,
+            HostRule::Suffix(host("example.com")),
+            HostRule::Suffix(host("sub.example.com")),
+            HostRule::Name(host("api.sub.example.com")),
+        ];
+        let mut hosts_inner = vec![
+            HostRule::Any,
+            HostRule::Suffix(host("sub.example.com")),
+            HostRule::Suffix(host("example.com")),
+            HostRule::Name(host("api.sub.example.com")),
+        ];
+        for i in 0..24 {
+            let entry = HostRule::Name(host(&format!("svc-{i}.other.example")));
+            hosts_outer.push(entry.clone());
+            hosts_inner.push(entry);
+        }
+        let binding = SecretBinding {
+            name: "TOKEN".into(),
+            hosts: vec![host("api.sub.example.com"), host("api.sub.example.com")],
+        };
+        let secret = Secret::new("TOKEN", "top-secret-value").unwrap();
+        let outer = Rules::new(hosts_outer, vec![binding.clone()], vec![secret.clone()]).unwrap();
+        let inner = Rules::new(hosts_inner, vec![binding], vec![secret]).unwrap();
+
+        assert_eq!(
+            outer.allowing(&host("x.sub.example.com")).as_deref(),
+            Some("*.example.com")
+        );
+        assert_eq!(
+            inner.allowing(&host("x.sub.example.com")).as_deref(),
+            Some("*.sub.example.com")
+        );
+        assert_eq!(
+            outer.allowing(&host("api.sub.example.com")).as_deref(),
+            Some("api.sub.example.com")
+        );
+        assert_eq!(outer.allowing(&host("other.org")).as_deref(), Some("*"));
+        assert!(!format!("{outer:?}").contains("top-secret-value"));
+        assert_eq!(outer, outer.clone());
+
+        // Duplicate host within one binding substitutes only once per placeholder occurrence.
+        let head = b"Authorization: Bearer example-placeholder-TOKEN\r\n";
+        let (out, count) = outer.substitute(PREFIX, &host("api.sub.example.com"), head);
+        assert_eq!(count, 1);
+        assert_eq!(out, b"Authorization: Bearer top-secret-value\r\n".to_vec());
+    }
+
+    #[test]
+    fn host_validation_enforces_exact_label_and_length_boundaries() {
+        let label63 = "a".repeat(63);
+        let label64 = "a".repeat(64);
+        assert!(Host::new(&label63).is_ok());
+        assert!(Host::new(&label64).is_err());
+        let host253 = format!(
+            "{}.{}.{}.{}",
+            "a".repeat(63),
+            "b".repeat(63),
+            "c".repeat(63),
+            "d".repeat(61)
+        );
+        assert_eq!(host253.len(), 253);
+        assert!(Host::new(&host253).is_ok());
+        assert!(Host::new(&format!("{host253}e")).is_err());
+        assert!(Host::from_header("a.b.example:443").is_some());
+        assert!(Host::from_header("a.b.example:").is_none());
     }
 }
