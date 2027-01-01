@@ -15,6 +15,7 @@ fn command_contract() {
         "--policy",
         "--json",
         "--port",
+        "--version",
         "schema",
         "Exit codes",
     ] {
@@ -197,5 +198,74 @@ fn run_with_inline_allow() {
             log.contains("deny blocked.invalid:80 substitutions=0"),
             "{log}"
         );
+    }
+}
+
+#[test]
+fn version_and_subcommand_help() {
+    let expected = format!("poet-proxy {}\n", env!("CARGO_PKG_VERSION"));
+    for flag in ["--version", "-V"] {
+        let out = cli().arg(flag).output().unwrap();
+        assert!(out.status.success(), "{flag}: {out:?}");
+        assert_eq!(String::from_utf8(out.stdout).unwrap(), expected);
+        assert!(out.stderr.is_empty());
+    }
+
+    for args in [
+        &["run", "--help"][..],
+        &["run", "-h"][..],
+        &["help", "run"][..],
+    ] {
+        let out = cli().args(args).output().unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        let usage = String::from_utf8(out.stdout).unwrap();
+        assert!(usage.contains("--allow"), "{args:?}: {usage}");
+        assert!(usage.contains("--policy"), "{args:?}: {usage}");
+        assert!(out.stderr.is_empty());
+    }
+}
+
+#[test]
+fn json_flag_detection_is_option_aware_and_valid_json() {
+    // `--json` passed as the value of `--allow`, `--policy`, or `--port` must not enable JSON output.
+    for args in [
+        &["run", "--allow", "--json", "--", "echo", "hi"][..],
+        &["run", "--policy", "--json", "--", "echo", "hi"][..],
+        &["run", "--port", "--json", "--", "echo", "hi"][..],
+    ] {
+        let out = cli().args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        assert!(
+            out.stdout.is_empty(),
+            "{args:?} unexpectedly wrote stdout: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("poet-proxy:"),
+            "{args:?}: {out:?}"
+        );
+    }
+
+    // Usage errors with real `--json` emit a valid JSON error envelope.
+    for args in [
+        &["run", "--json"][..],
+        &[
+            "run",
+            "--json",
+            "--json",
+            "--allow",
+            "ok.invalid",
+            "--",
+            "echo",
+            "hi",
+        ][..],
+        &["run", "--unknown", "--json", "--", "echo", "hi"][..],
+    ] {
+        let out = cli().args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["exit"], 2);
+        assert!(report["error"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(report["decisions"], serde_json::json!([]));
     }
 }

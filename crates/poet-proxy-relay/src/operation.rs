@@ -1,5 +1,7 @@
 //! Optional one-shot external metadata reads for a trusted host.
-use super::{inspect, read_head, route, Host, Relays, Rules, Shared};
+use crate::http::read_head;
+use crate::serve::route;
+use crate::{inspect, Host, Relays, Rules, Shared};
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 use std::io::{self, Write};
 use std::sync::Arc;

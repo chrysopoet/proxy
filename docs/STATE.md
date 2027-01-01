@@ -7,5 +7,5 @@ Stage: public.
 - `chrysopoet/proxy/network-policy` [interfaces]: TOML Network Policy Section and Schema — `poet-proxy` owns the single canonical format, parser, and JSON Schema for network policy sections (`hosts` and `[[secrets]]`) so callers never duplicate host-matching or policy...
 
 ## Open Questions
-- Q1, Q2
+- Q2
 

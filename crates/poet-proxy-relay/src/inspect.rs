@@ -15,7 +15,9 @@ use rustls::{
     ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned,
 };
 
-use crate::{connect_public, forwardable, lock, parse, read_head, refuse, reply_on, Shared};
+use crate::http::{forwardable, parse, read_head, reply_on, BAD_REQUEST};
+use crate::serve::{connect_public, refuse};
+use crate::{lock, Client, Shared};
 
 /// How long the authority's and the hosts' certificates are valid: a day, from an hour ago.
 fn validity(params: &mut CertificateParams) {
@@ -109,7 +111,7 @@ pub(super) fn provider() -> Arc<rustls::crypto::CryptoProvider> {
 /// The one request of a tunnel to `host`, a host with a secret bound to it. The `CONNECT` has been
 /// read and allowed; `rest` is what followed it.
 pub(crate) fn inspect(
-    client: &mut impl crate::Client,
+    client: &mut impl Client,
     shared: &Shared,
     authority: &Authority,
     host: &Host,
@@ -151,7 +153,7 @@ pub(crate) fn inspect(
         return Ok(());
     };
     let Some(parsed) = parse(&head) else {
-        return reply_on(&mut program, "400 Bad Request", crate::BAD_REQUEST);
+        return reply_on(&mut program, "400 Bad Request", BAD_REQUEST);
     };
     if Host::from_header(&parsed.host).as_ref() != Some(host) {
         refused(shared, &parsed.path);

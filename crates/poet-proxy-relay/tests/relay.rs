@@ -3,64 +3,19 @@
 #![cfg(unix)]
 
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpListener};
+use std::net::SocketAddr;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread;
+use std::sync::atomic::Ordering;
 
 use poet_proxy::{Decision, Host, HostRule, Rules, Secret, SecretBinding};
 use poet_proxy_relay::{Relay, Relays};
+use poet_proxy_testkit::{ask_unix as ask, tcp_echo as echo, HttpStandIn};
 
 /// The placeholder prefix of these tests.
 const PREFIX: &str = "example-placeholder-";
 
-/// A stand-in host: it answers with the `Authorization` header it received, and it keeps what it
-/// received, so a test can see what went on the wire.
-struct StandIn {
-    address: SocketAddr,
-    received: Arc<Mutex<Vec<String>>>,
-    connections: Arc<AtomicUsize>,
-}
-
-fn stand_in() -> StandIn {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    let received = Arc::new(Mutex::new(Vec::new()));
-    let connections = Arc::new(AtomicUsize::new(0));
-    let (seen, count) = (received.clone(), connections.clone());
-    thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            count.fetch_add(1, Ordering::SeqCst);
-            let mut head = Vec::new();
-            let mut byte = [0u8; 1];
-            while !head.ends_with(b"\r\n\r\n") {
-                if stream.read(&mut byte).unwrap_or(0) == 0 {
-                    break;
-                }
-                head.push(byte[0]);
-            }
-            let text = String::from_utf8_lossy(&head).into_owned();
-            let auth = text
-                .lines()
-                .find_map(|line| line.strip_prefix("Authorization: "))
-                .unwrap_or("none")
-                .to_string();
-            seen.lock().unwrap().push(text);
-            let body = format!("auth={auth}");
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-        }
-    });
-    StandIn {
-        address,
-        received,
-        connections,
-    }
+fn stand_in() -> HttpStandIn {
+    HttpStandIn::echo_auth()
 }
 
 fn host(name: &str) -> Host {
@@ -85,7 +40,7 @@ fn rules() -> Rules {
 }
 
 /// A relay for `rules`, whose name lookup sends every allowed name to the stand-in.
-fn open(stand: &StandIn, rules: &Rules) -> (tempfile::TempDir, Relay) {
+fn open(stand: &HttpStandIn, rules: &Rules) -> (tempfile::TempDir, Relay) {
     let folder = tempfile::tempdir().unwrap();
     let address = stand.address;
     let egress = Relays::new(folder.path(), PREFIX).resolve_locally_with(move |name: &str| {
@@ -97,16 +52,6 @@ fn open(stand: &StandIn, rules: &Rules) -> (tempfile::TempDir, Relay) {
     });
     let relay = egress.open(rules).unwrap();
     (folder, relay)
-}
-
-/// Sends `raw` to the relay, and returns everything it answered.
-fn ask(socket: &Path, raw: &str) -> String {
-    let mut stream = UnixStream::connect(socket).unwrap();
-    stream.write_all(raw.as_bytes()).unwrap();
-    stream.shutdown(std::net::Shutdown::Write).unwrap();
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).unwrap();
-    answer
 }
 
 #[test]
@@ -282,25 +227,6 @@ fn a_proxied_request_in_absolute_form_reaches_the_host_in_origin_form() {
         seen[0]
     );
     assert_eq!(relay.close()[0].path, "/v1");
-}
-
-/// A stand-in host for tunnels: it answers every connection by echoing what it is sent.
-fn echo() -> SocketAddr {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            thread::spawn(move || {
-                let mut buffer = [0u8; 1024];
-                while let Ok(read) = stream.read(&mut buffer) {
-                    if read == 0 || stream.write_all(&buffer[..read]).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-    });
-    address
 }
 
 /// A relay whose name lookup sends every name to `address`, for tunnels.

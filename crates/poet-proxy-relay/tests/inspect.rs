@@ -11,6 +11,7 @@ use std::thread;
 
 use poet_proxy::{Host, HostRule, Rules, Secret, SecretBinding};
 use poet_proxy_relay::{Relay, Relays};
+use poet_proxy_testkit::{ask_unix, read_http_head};
 use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
 
@@ -90,15 +91,7 @@ fn stand_in() -> StandIn {
             let Ok(stream) = stream else { continue };
             let connection = rustls::ServerConnection::new(config.clone()).unwrap();
             let mut tls = rustls::StreamOwned::new(connection, stream);
-            let mut head = Vec::new();
-            let mut byte = [0u8; 1];
-            while !head.ends_with(b"\r\n\r\n") {
-                match tls.read(&mut byte) {
-                    Ok(1) => head.push(byte[0]),
-                    _ => break,
-                }
-            }
-            let text = String::from_utf8_lossy(&head).into_owned();
+            let text = read_http_head(&mut tls);
             if text.is_empty() {
                 continue;
             }
@@ -213,15 +206,7 @@ fn tunnel(relay: &Relay, host: &str) -> Result<UnixStream, String> {
         "CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n"
     )
     .unwrap();
-    let mut answer = Vec::new();
-    let mut byte = [0u8; 1];
-    while !answer.ends_with(b"\r\n\r\n") {
-        if socket.read(&mut byte).unwrap() == 0 {
-            break;
-        }
-        answer.push(byte[0]);
-    }
-    let answer = String::from_utf8_lossy(&answer).into_owned();
+    let answer = read_http_head(&mut socket);
     if !answer.starts_with("HTTP/1.1 200") {
         return Err(answer);
     }
@@ -378,11 +363,7 @@ fn only_a_relay_with_a_bound_host_has_an_authority() {
 /// Sends `request` to the relay as plain text, as BusyBox `wget` sends an `https://` URL to its
 /// proxy, and returns the answer.
 fn plain(relay: &Relay, request: &str) -> String {
-    let mut socket = UnixStream::connect(relay.address()).unwrap();
-    socket.write_all(request.as_bytes()).unwrap();
-    let mut answer = String::new();
-    socket.read_to_string(&mut answer).unwrap();
-    answer
+    ask_unix(relay.address(), request)
 }
 
 #[test]

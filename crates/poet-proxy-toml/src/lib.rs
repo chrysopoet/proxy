@@ -172,6 +172,11 @@ pub fn report(exit: u8, decisions: &[poet_proxy::Decision]) -> serde_json::Value
     serde_json::json!({"exit":exit, "decisions":rows})
 }
 
+/// A command failure result with no secret values.
+pub fn report_error(exit: u8, error: &str) -> serde_json::Value {
+    serde_json::json!({"exit": exit, "error": error, "decisions": []})
+}
+
 /// The JSON Schema (draft 2020-12) of the network section, as a file of its own. A caller whose
 /// policy holds the section among its own keys puts the two `properties`, `hosts` and `secrets`,
 /// into its own schema. It states every rule [`parse`] checks but one, which a schema cannot: a

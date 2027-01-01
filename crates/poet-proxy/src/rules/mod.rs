@@ -2,307 +2,39 @@
 //! each request decided. The rules are pure. An adapter that carries requests asks them, and carries
 //! out their answer.
 
+use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::IpAddr;
 
 use crate::Error;
 
-/// The longest host name the rules accept.
-const MAX_HOST: usize = 253;
+mod address;
+mod host;
+mod secret;
 
-/// A host a confined program may reach: lowercase, without a port.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Host(String);
+pub use address::is_public;
+pub use host::{Host, HostRule};
+pub(crate) use secret::check_secret_name;
+pub use secret::{placeholder, Secret, SecretBinding};
 
-/// Byte class table for host validation:
-/// 0 = invalid, 1 = lower/digit, 2 = upper, 3 = hyphen, 4 = dot.
-const HOST_BYTE_CLASS: [u8; 256] = {
-    let mut t = [0u8; 256];
-    let mut i = b'a' as usize;
-    while i <= b'z' as usize {
-        t[i] = 1;
-        i += 1;
-    }
-    let mut i = b'0' as usize;
-    while i <= b'9' as usize {
-        t[i] = 1;
-        i += 1;
-    }
-    let mut i = b'A' as usize;
-    while i <= b'Z' as usize {
-        t[i] = 2;
-        i += 1;
-    }
-    t[b'-' as usize] = 3;
-    t[b'.' as usize] = 4;
-    t
-};
+/// The port of a tunnel (`CONNECT`) that is allowed: HTTPS.
+pub const TUNNEL_PORT: u16 = 443;
 
-/// Validate a host name in one table-driven pass, returning `Some(has_uppercase)` if valid.
-fn validate_host_bytes(bytes: &[u8]) -> Option<bool> {
-    if bytes.is_empty() || bytes.len() > MAX_HOST {
-        return None;
-    }
-    let mut label_len = 0usize;
-    let mut has_upper = false;
-    let mut prev_class = 0u8;
-    for &b in bytes {
-        let cls = HOST_BYTE_CLASS[b as usize];
-        match cls {
-            1 => {
-                label_len += 1;
-                if label_len > 63 {
-                    return None;
-                }
-            }
-            2 => {
-                has_upper = true;
-                label_len += 1;
-                if label_len > 63 {
-                    return None;
-                }
-            }
-            3 => {
-                if label_len == 0 {
-                    return None;
-                }
-                label_len += 1;
-                if label_len > 63 {
-                    return None;
-                }
-            }
-            4 => {
-                if label_len == 0 || prev_class == 3 {
-                    return None;
-                }
-                label_len = 0;
-            }
-            _ => return None,
-        }
-        prev_class = cls;
-    }
-    if label_len == 0 || prev_class == 3 {
-        return None;
-    }
-    Some(has_upper)
-}
+/// The port of a plain HTTP request: the one a request names, or this one. Another port is refused
+///.
+pub const PLAIN_PORT: u16 = 80;
 
-impl Host {
-    /// Checks and makes a host name: letters, digits, `-` and `.`, and labels that are not empty and
-    /// do not start or end with `-`. A name is compared without case.
-    pub fn new(name: &str) -> Result<Host, Error> {
-        match validate_host_bytes(name.as_bytes()) {
-            Some(false) => Ok(Host(name.to_owned())),
-            Some(true) => Ok(Host(name.to_ascii_lowercase())),
-            None => Err(Error::BadHost(name.to_string())),
-        }
-    }
-
-    /// The host of a `Host` header value, which may carry a port. `None` when it is not a host the
-    /// rules know, such as an IPv6 literal.
-    pub fn from_header(value: &str) -> Option<Host> {
-        let value = value.trim();
-        let name = match value.rsplit_once(':') {
-            Some((name, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
-                name
-            }
-            _ => value,
-        };
-        match validate_host_bytes(name.as_bytes())? {
-            false => Some(Host(name.to_owned())),
-            true => Some(Host(name.to_ascii_lowercase())),
-        }
-    }
-
-    /// The host name.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for Host {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Host({})", self.0)
-    }
-}
-
-/// A host entry of the policy: a name, which allows that host only, or a suffix pattern
-/// `*.name`, which allows every host under `name` at any depth, but not `name` itself.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum HostRule {
-    /// A host name, allowed exactly.
-    Name(Host),
-    /// A suffix: the host name after `*.`. Matches whole labels only.
-    Suffix(Host),
-    /// Every host, written as `*`. The user takes the risk of granting it.
-    Any,
-}
-
-impl HostRule {
-    /// Checks and makes an entry: a name as [`Host::new`] takes it, or `*.` followed by one.
-    pub fn new(text: &str) -> Result<HostRule, Error> {
-        let bad = || Error::BadHost(text.to_string());
-        if text == "*" {
-            return Ok(HostRule::Any);
-        }
-        match text.strip_prefix("*.") {
-            Some(rest) => Host::new(rest).map(HostRule::Suffix).map_err(|_| bad()),
-            None => Host::new(text).map(HostRule::Name).map_err(|_| bad()),
-        }
-    }
-
-    /// Whether `host` is allowed by this entry.
-    pub fn matches(&self, host: &Host) -> bool {
-        match self {
-            HostRule::Name(name) => name == host,
-            HostRule::Any => true,
-            HostRule::Suffix(suffix) => {
-                let (host, suffix) = (host.as_str(), suffix.as_str());
-                host.len() > suffix.len()
-                    && host.ends_with(suffix)
-                    && host.as_bytes()[host.len() - suffix.len() - 1] == b'.'
-            }
-        }
-    }
-
-    /// The entry as the policy writes it: `api.example.com`, or `*.example.com`.
-    pub fn text(&self) -> String {
-        match self {
-            HostRule::Name(name) => name.as_str().to_string(),
-            HostRule::Suffix(suffix) => format!("*.{}", suffix.as_str()),
-            HostRule::Any => "*".to_string(),
-        }
-    }
-
-    /// Whether the entry is a name rather than a pattern.
-    pub fn is_name(&self) -> bool {
-        matches!(self, HostRule::Name(_))
-    }
-}
-
-/// Whether an address is one a confined program may reach: not loopback, private, link-local,
-/// unique local, shared (100.64/10), documentation, benchmark, multicast, unspecified or broadcast.
-/// An IPv4-mapped IPv6 address is judged as its IPv4 address.
-pub fn is_public(address: IpAddr) -> bool {
-    match address {
-        IpAddr::V4(v4) => is_public_v4(v4),
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_public_v4(v4);
-            }
-            let [a, b, c, d, e, f, g, h] = v6.segments();
-            // An IPv4 address carried inside an IPv6 one is judged as that address: the NAT64 prefix
-            // 64:ff9b::/96 carries it in the last 32 bits, and 6to4 (2002::/16) in the next 32.
-            if [a, b, c, d, e, f] == [0x64, 0xff9b, 0, 0, 0, 0] {
-                return is_public_v4(embedded(g, h));
-            }
-            if a == 0x2002 {
-                return is_public_v4(embedded(b, c));
-            }
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                // IPv4-compatible (::/96), deprecated, and not judged by the rules.
-                || [a, b, c, d, e, f] == [0; 6]
-                // Local-use NAT64 (64:ff9b:1::/48), Teredo and its prefixes (2001::/23), documentation
-                // (2001:db8::/32, 3fff::/20), the discard prefix (100::/64).
-                || [a, b, c] == [0x64, 0xff9b, 1]
-                || (a == 0x2001 && b < 0x200)
-                || (a == 0x2001 && b == 0x0db8)
-                || (a == 0x3fff && b < 0x1000)
-                || [a, b, c, d] == [0x100, 0, 0, 0]
-                // Unique local (fc00::/7), link-local (fe80::/10), site-local (fec0::/10).
-                || a & 0xfe00 == 0xfc00
-                || a & 0xffc0 == 0xfe80
-                || a & 0xffc0 == 0xfec0)
-        }
-    }
-}
-
-/// The IPv4 address written in two IPv6 segments.
-fn embedded(high: u16, low: u16) -> Ipv4Addr {
-    Ipv4Addr::new((high >> 8) as u8, high as u8, (low >> 8) as u8, low as u8)
-}
-
-/// Whether an IPv4 address is one a confined program may reach.
-fn is_public_v4(v4: Ipv4Addr) -> bool {
-    let [a, b, c, _] = v4.octets();
-    !(v4.is_private()
-        || v4.is_loopback()
-        || v4.is_link_local()
-        || v4.is_unspecified()
-        || v4.is_broadcast()
-        || v4.is_multicast()
-        || v4.is_documentation()
-        // This network (0/8), shared address space (100.64/10), benchmarking (198.18/15), IETF
-        // protocol assignments (192.0.0/24), and reserved (240/4, which holds the broadcast address).
-        || a == 0
-        || (a == 100 && (b & 0xc0) == 64)
-        || (a == 198 && (b & 0xfe) == 18)
-        || (a == 192 && b == 0 && c == 0)
-        || a >= 240)
-}
-
-/// The placeholder a confined program holds in place of the secret `name`: the caller's `prefix`,
-/// then the name. It is the same on every run, and holds nothing of the value.
-pub fn placeholder(prefix: &str, name: &str) -> String {
-    format!("{prefix}{name}")
-}
-
-/// Checks a secret's name: letters, digits and `_`, at least one.
-pub(crate) fn check_secret_name(name: &str) -> Result<(), Error> {
-    if !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
-        Ok(())
-    } else {
-        Err(Error::BadSecretName(name.to_string()))
-    }
-}
-
-/// A secret: a name the policy uses, and its real value. Its `Debug` never shows the value.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Secret {
-    name: String,
-    value: Vec<u8>,
-}
-
-impl Secret {
-    /// Makes a secret. The name is letters, digits and `_`; the value is not empty.
-    pub fn new(name: &str, value: impl Into<Vec<u8>>) -> Result<Secret, Error> {
-        let value = value.into();
-        check_secret_name(name)?;
-        if value.is_empty() {
-            return Err(Error::SecretEmpty(name.to_string()));
-        }
-        Ok(Secret {
-            name: name.to_string(),
-            value,
-        })
-    }
-
-    /// The name of the secret.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// The real value. Only the adapter that writes a request reads it.
-    pub fn value(&self) -> &[u8] {
-        &self.value
-    }
-}
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Secret({}, <redacted>)", self.name)
-    }
-}
-
-/// A secret, and the hosts it may be sent to.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SecretBinding {
-    /// The name of the secret.
-    pub name: String,
-    /// The hosts it may be sent to. Other hosts never get its value.
-    pub hosts: Vec<Host>,
+/// The verdict on a tunnel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tunnel {
+    /// The tunnel may be opened.
+    Open,
+    /// The host is not allowed.
+    NotAllowed,
+    /// The port is not 443.
+    PortRefused,
+    /// A secret is bound to the host, and only inspection could send it: a tunnel cannot.
+    NeedsInspection,
 }
 
 /// What one request decided: the host and path (without the query), whether it was allowed, and how
@@ -332,10 +64,10 @@ const INDEX_BINDING_THRESHOLD: usize = 4;
 
 #[derive(Clone)]
 struct RulesIndex {
-    exact_names: std::collections::HashSet<String>,
-    suffix_order: std::collections::HashMap<String, usize>,
+    exact_names: HashSet<String>,
+    suffix_order: HashMap<String, usize>,
     has_any: bool,
-    bound_by_host: std::collections::HashMap<String, Vec<usize>>,
+    bound_by_host: HashMap<String, Vec<usize>>,
 }
 
 /// The network rules of a confined program: which hosts it may reach, and which secrets go to which of them.
@@ -396,7 +128,7 @@ impl Rules {
     ) -> Result<Rules, Error> {
         if hosts.len() <= INDEX_HOST_THRESHOLD && bindings.len() <= INDEX_BINDING_THRESHOLD {
             for binding in &bindings {
-                if !secrets.iter().any(|secret| secret.name == binding.name) {
+                if !secrets.iter().any(|secret| secret.name() == binding.name) {
                     return Err(Error::SecretMissing {
                         name: binding.name.clone(),
                     });
@@ -421,8 +153,8 @@ impl Rules {
             });
         }
 
-        let mut exact_names = std::collections::HashSet::with_capacity(hosts.len());
-        let mut suffix_order = std::collections::HashMap::new();
+        let mut exact_names = HashSet::with_capacity(hosts.len());
+        let mut suffix_order = HashMap::new();
         let mut has_any = false;
         for (rule_idx, rule) in hosts.iter().enumerate() {
             match rule {
@@ -438,12 +170,11 @@ impl Rules {
             }
         }
 
-        let mut bound_by_host: std::collections::HashMap<String, Vec<usize>> =
-            std::collections::HashMap::with_capacity(bindings.len());
+        let mut bound_by_host: HashMap<String, Vec<usize>> = HashMap::with_capacity(bindings.len());
         for binding in &bindings {
             let Some(secret_idx) = secrets
                 .iter()
-                .position(|secret| secret.name == binding.name)
+                .position(|secret| secret.name() == binding.name)
             else {
                 return Err(Error::SecretMissing {
                     name: binding.name.clone(),
@@ -698,7 +429,7 @@ impl Rules {
     /// not one, and neither is a refusal of a private address, which no line can allow.
     pub fn refused_hosts(&self, decisions: &[Decision]) -> Vec<Host> {
         let mut hosts: Vec<Host> = Vec::new();
-        let mut seen: std::collections::HashSet<Host> = std::collections::HashSet::new();
+        let mut seen: HashSet<Host> = HashSet::new();
         for decision in decisions.iter().filter(|decision| {
             !decision.allowed && !decision.address.is_some_and(|address| !is_public(address))
         }) {
@@ -732,117 +463,12 @@ impl Rules {
                 .bindings
                 .iter()
                 .filter(|b| b.hosts.contains(host))
-                .filter_map(|b| self.secrets.iter().position(|s| s.name == b.name))
+                .filter_map(|b| self.secrets.iter().position(|s| s.name() == b.name))
                 .collect();
             &small_indices
         };
-
-        let mut out: Option<Vec<u8>> = None;
-        let mut copied_until = 0usize;
-        let mut count = 0usize;
-        let mut needle = Vec::new();
-        let mut offset = 0usize;
-        while offset < head.len() {
-            let line_end = match head[offset..].iter().position(|&b| b == b'\n') {
-                Some(rel) => offset + rel + 1,
-                None => head.len(),
-            };
-            let line = &head[offset..line_end];
-            if line.len() >= 14
-                && (line[0] | 0x20) == b'a'
-                && line[..14].eq_ignore_ascii_case(b"authorization:")
-            {
-                let mut owned: Option<Vec<u8>> = None;
-                for &idx in secret_indices {
-                    let secret = &self.secrets[idx];
-                    needle.clear();
-                    needle.extend_from_slice(prefix.as_bytes());
-                    needle.extend_from_slice(secret.name().as_bytes());
-                    let cur: &[u8] = owned.as_deref().unwrap_or(line);
-                    if let Some((replaced, n)) =
-                        replace_all_if_present(cur, &needle, secret.value())
-                    {
-                        owned = Some(replaced);
-                        count += n;
-                    }
-                }
-                if let Some(replaced_line) = owned {
-                    let buf = out.get_or_insert_with(|| Vec::with_capacity(head.len()));
-                    buf.extend_from_slice(&head[copied_until..offset]);
-                    buf.extend_from_slice(&replaced_line);
-                    copied_until = line_end;
-                }
-            }
-            offset = line_end;
-        }
-        match out {
-            Some(mut buf) => {
-                buf.extend_from_slice(&head[copied_until..]);
-                (buf, count)
-            }
-            None => (head.to_vec(), 0),
-        }
+        secret::substitute_headers(prefix, &self.secrets, secret_indices, head)
     }
-}
-
-fn replace_all_if_present(text: &[u8], from: &[u8], to: &[u8]) -> Option<(Vec<u8>, usize)> {
-    let first = *from.first()?;
-    if text.len() < from.len() {
-        return None;
-    }
-    let first_match = find_subslice(text, from, first)?;
-    let mut out = Vec::with_capacity(text.len());
-    out.extend_from_slice(&text[..first_match]);
-    out.extend_from_slice(to);
-    let mut count = 1usize;
-    let mut pos = first_match + from.len();
-    while let Some(rel) = find_subslice(&text[pos..], from, first) {
-        let m = pos + rel;
-        out.extend_from_slice(&text[pos..m]);
-        out.extend_from_slice(to);
-        count += 1;
-        pos = m + from.len();
-    }
-    out.extend_from_slice(&text[pos..]);
-    Some((out, count))
-}
-
-fn find_subslice(haystack: &[u8], needle: &[u8], first: u8) -> Option<usize> {
-    let nlen = needle.len();
-    if haystack.len() < nlen {
-        return None;
-    }
-    let limit = haystack.len() - nlen + 1;
-    let mut i = 0;
-    while i < limit {
-        let rel = haystack[i..limit].iter().position(|&b| b == first)?;
-        let pos = i + rel;
-        if &haystack[pos..pos + nlen] == needle {
-            return Some(pos);
-        }
-        i = pos + 1;
-    }
-    None
-}
-
-/// The port of a tunnel (`CONNECT`) that is allowed: HTTPS.
-pub const TUNNEL_PORT: u16 = 443;
-
-/// The port of a plain HTTP request: the one a request names, or this one. Another port is refused
-///.
-pub const PLAIN_PORT: u16 = 80;
-
-/// The verdict on a tunnel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tunnel {
-    /// The tunnel may be opened.
-    Open,
-    /// The host is not allowed.
-    NotAllowed,
-    /// The port is not 443.
-    PortRefused,
-    /// A secret is bound to the host, and only inspection could send it: a tunnel cannot.
-    NeedsInspection,
 }
 
 #[cfg(test)]
@@ -869,45 +495,8 @@ mod tests {
     }
 
     #[test]
-    fn host_names_are_checked_and_compared_without_case() {
-        assert_eq!(host("API.Example.com").as_str(), "api.example.com");
-        for bad in [
-            "",
-            "a..b",
-            "-a.b",
-            "a-.b",
-            "a b",
-            "a/b",
-            "é.com",
-            &"a".repeat(254),
-        ] {
-            assert!(Host::new(bad).is_err(), "{bad:?} is a host");
-        }
-    }
-
-    #[test]
-    fn a_header_host_may_carry_a_port() {
-        assert_eq!(
-            Host::from_header("API.example:8443").unwrap().as_str(),
-            "api.example"
-        );
-        assert_eq!(
-            Host::from_header(" api.example ").unwrap().as_str(),
-            "api.example"
-        );
-        assert!(Host::from_header("[::1]:80").is_none());
-        assert!(Host::from_header("").is_none());
-    }
-
-    #[test]
-    fn secrets_have_checked_names_and_values_that_never_print() {
-        assert!(Secret::new("TOKEN_2", "v").is_ok());
-        assert!(Secret::new("bad-name", "v").is_err());
-        assert!(Secret::new("", "v").is_err());
-        assert!(Secret::new("TOKEN", "").is_err());
-        let secret = Secret::new("TOKEN", "hunter2").unwrap();
-        assert_eq!(format!("{secret:?}"), "Secret(TOKEN, <redacted>)");
-        assert!(!format!("{:?}", token(&["api.example"])).contains("hunter2"));
+    fn rules_debug_redacts_secret_values() {
+        assert!(!format!("{:?}", token(&["api.example"])).contains("real-value"));
     }
 
     #[test]
@@ -1101,55 +690,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pattern_allows_every_host_under_it_at_any_depth_and_not_the_bare_suffix() {
-        let rule = HostRule::new("*.github.com").unwrap();
-        assert!(rule.matches(&host("api.github.com")));
-        assert!(rule.matches(&host("a.b.github.com")));
-        assert!(!rule.matches(&host("github.com")));
-        assert!(!rule.matches(&host("evilgithub.com")));
-        assert!(!rule.matches(&host("github.com.evil.example")));
-        assert_eq!(rule.text(), "*.github.com");
-        assert!(!rule.is_name());
-    }
-
-    #[test]
-    fn a_name_allows_only_itself() {
-        let rule = HostRule::new("api.github.com").unwrap();
-        assert!(rule.matches(&host("API.github.com")));
-        assert!(!rule.matches(&host("a.api.github.com")));
-        assert!(rule.is_name());
-    }
-
-    #[test]
-    fn an_entry_is_a_name_or_a_pattern_and_nothing_else() {
-        for good in ["api.example", "*.example", "a-b.example.com", "*"] {
-            assert!(HostRule::new(good).is_ok(), "{good} is an entry");
-        }
-        for bad in [
-            "*.",
-            "*.*.example",
-            "api.*.com",
-            "*x.com",
-            "foo.*",
-            "**",
-            "*.*",
-            "* ",
-            "*.example.",
-            "**.example",
-            "",
-            "192.168.1.1/24",
-        ] {
-            assert!(
-                matches!(
-                    HostRule::new(bad),
-                    Err(Error::BadHost(name)) if name == bad
-                ),
-                "{bad:?} is refused as a bad host"
-            );
-        }
-    }
-
-    #[test]
     fn a_pattern_allows_its_hosts_and_the_decision_names_the_entry() {
         let rules = Rules::new(vec![HostRule::Suffix(host("github.com"))], vec![], vec![]).unwrap();
         let decision = rules.decide(&host("api.github.com"), 443, "/");
@@ -1200,67 +740,6 @@ mod tests {
             Rules::new(vec![HostRule::Suffix(host("example.com"))], vec![], vec![]).unwrap();
         assert_eq!(rules.tunnel(&host("api.example.com"), 443), Tunnel::Open);
         assert_eq!(rules.tunnel(&host("evil.com"), 443), Tunnel::NotAllowed);
-    }
-
-    #[test]
-    fn an_address_carried_inside_an_ipv6_address_is_judged_as_the_ipv4_address() {
-        for public in ["64:ff9b::808:808", "2002:808:808::1"] {
-            assert!(is_public(public.parse().unwrap()), "{public} is public");
-        }
-        for private in [
-            "64:ff9b::a00:1",
-            "64:ff9b::c0a8:101",
-            "2002:c0a8:101::1",
-            "2002:7f00:1::1",
-            "64:ff9b:1::808:808",
-            "2001::1",
-            "2001:db8::1",
-            "3fff::1",
-            "::a00:1",
-            "100::1",
-            "fec0::1",
-        ] {
-            assert!(!is_public(private.parse().unwrap()), "{private} is private");
-        }
-    }
-
-    #[test]
-    fn only_public_addresses_are_reachable() {
-        for public in [
-            "8.8.8.8",
-            "1.1.1.1",
-            "100.63.255.255",
-            "2606:4700:4700::1111",
-        ] {
-            assert!(is_public(public.parse().unwrap()), "{public} is public");
-        }
-        for private in [
-            "127.0.0.1",
-            "10.0.0.1",
-            "172.16.0.1",
-            "172.31.255.255",
-            "192.168.1.1",
-            "169.254.169.254",
-            "100.64.0.1",
-            "100.127.255.255",
-            "0.0.0.0",
-            "192.0.2.1",
-            "198.18.0.1",
-            "192.0.0.8",
-            "224.0.0.1",
-            "240.0.0.1",
-            "255.255.255.255",
-            "::1",
-            "::",
-            "fc00::1",
-            "fd12:3456::1",
-            "fe80::1",
-            "ff02::1",
-            "::ffff:127.0.0.1",
-            "::ffff:192.168.0.10",
-        ] {
-            assert!(!is_public(private.parse().unwrap()), "{private} is private");
-        }
     }
 
     #[test]
@@ -1336,25 +815,5 @@ mod tests {
         let (out, count) = outer.substitute(PREFIX, &host("api.sub.example.com"), head);
         assert_eq!(count, 1);
         assert_eq!(out, b"Authorization: Bearer top-secret-value\r\n".to_vec());
-    }
-
-    #[test]
-    fn host_validation_enforces_exact_label_and_length_boundaries() {
-        let label63 = "a".repeat(63);
-        let label64 = "a".repeat(64);
-        assert!(Host::new(&label63).is_ok());
-        assert!(Host::new(&label64).is_err());
-        let host253 = format!(
-            "{}.{}.{}.{}",
-            "a".repeat(63),
-            "b".repeat(63),
-            "c".repeat(63),
-            "d".repeat(61)
-        );
-        assert_eq!(host253.len(), 253);
-        assert!(Host::new(&host253).is_ok());
-        assert!(Host::new(&format!("{host253}e")).is_err());
-        assert!(Host::from_header("a.b.example:443").is_some());
-        assert!(Host::from_header("a.b.example:").is_none());
     }
 }

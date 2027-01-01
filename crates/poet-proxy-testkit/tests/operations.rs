@@ -1,10 +1,11 @@
 //! Public local fixture for direct and composed reads.
+mod common;
+
 use poet_proxy::{Host, HostRule, Rules, Secret, SecretBinding};
 use poet_proxy_relay::operation::{Event, Id, Journal, Outcome, Request};
 use poet_proxy_relay::Relays;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::sync::Arc;
 use std::thread;
 
 fn host(name: &str) -> Host {
@@ -250,22 +251,13 @@ fn fixture(response: &'static str) -> (Relays, TcpListener, thread::JoinHandle<S
     forbidden.set_nonblocking(true).unwrap();
     let other = forbidden.local_addr().unwrap();
     let addr = origin.local_addr().unwrap();
-    let cert = rcgen::generate_simple_self_signed(vec!["ok.test".to_owned()]).unwrap();
+    let (pem, config) = common::self_signed_server("ok.test");
     let factory = Relays::new(".", "dummy-")
-        .check_upstreams_with(cert.cert.pem())
+        .check_upstreams_with(pem)
         .resolve_locally_with(move |name| Ok(if name == "ok.test:443" { addr } else { other }));
-    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der());
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::aws_lc_rs::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(vec![cert.cert.der().clone()], key.into())
-    .unwrap();
     let worker = thread::spawn(move || {
         let (socket, _) = origin.accept().unwrap();
-        let server = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        let server = rustls::ServerConnection::new(config).unwrap();
         let mut stream = rustls::StreamOwned::new(server, socket);
         let mut reader = BufReader::new(&mut stream);
         let mut head = String::new();
