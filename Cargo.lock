@@ -630,11 +630,11 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "poet-proxy"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "poet-proxy-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-proxy",
  "poet-proxy-relay",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "poet-proxy-consumer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-proxy",
  "poet-proxy-relay",
@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "poet-proxy-relay"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "poet-proxy-testkit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "poet-proxy",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "poet-proxy-toml"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "jsonschema",
  "poet-proxy",
@@ -694,7 +694,6 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
- "toml_edit",
 ]
 
 [[package]]

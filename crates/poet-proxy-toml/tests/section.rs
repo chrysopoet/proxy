@@ -240,3 +240,56 @@ fn a_rule_error_keeps_the_cores_error_as_its_source() {
         poet_proxy::Error::BadHost("a b".into()).to_string()
     );
 }
+
+#[test]
+fn parse_detailed_reports_reasons_paths_and_spans_without_values() {
+    use poet_proxy_toml::{parse_detailed, Reason};
+
+    let syntax = parse_detailed("hosts = [").unwrap_err();
+    assert_eq!(syntax.reason, Reason::Syntax);
+    assert_eq!(syntax.path, "$");
+    assert!(syntax.span.is_some());
+
+    let extra = "extra = 'secret-val'";
+    let unknown = parse_detailed(extra).unwrap_err();
+    assert_eq!(unknown.reason, Reason::Unknown);
+    assert_eq!(unknown.path, "$");
+    assert_eq!(&extra[unknown.span.clone().unwrap()], "extra");
+    assert!(!format!("{unknown} {unknown:?}").contains("secret-val"));
+
+    let missing_hosts = "[[secrets]]\nname = 'T'\n";
+    let missing = parse_detailed(missing_hosts).unwrap_err();
+    assert_eq!(missing.reason, Reason::Missing);
+    assert_eq!(missing.path, "secrets[0].hosts");
+    assert!(missing.span.is_some());
+
+    let dt_hosts = "hosts = 2024-01-01";
+    let dt_err = parse_detailed(dt_hosts).unwrap_err();
+    assert_eq!(dt_err.reason, Reason::Type);
+    assert_eq!(dt_err.path, "hosts");
+    assert_eq!(&dt_hosts[dt_err.span.unwrap()], "2024-01-01");
+
+    let dt_secret = "secrets = [2024-01-01]";
+    let dt_secret_err = parse_detailed(dt_secret).unwrap_err();
+    assert_eq!(dt_secret_err.reason, Reason::Type);
+    assert_eq!(dt_secret_err.path, "secrets[0]");
+    assert_eq!(&dt_secret[dt_secret_err.span.unwrap()], "2024-01-01");
+
+    let bad_host = "hosts = [\"a b\"]";
+    let host_err = parse_detailed(bad_host).unwrap_err();
+    assert_eq!(host_err.reason, Reason::Host);
+    assert_eq!(host_err.path, "hosts[0]");
+    assert_eq!(&bad_host[host_err.span.unwrap()], "\"a b\"");
+
+    let bad_name = "[[secrets]]\nname = \"bad-name\"\nhosts = []\n";
+    let name_err = parse_detailed(bad_name).unwrap_err();
+    assert_eq!(name_err.reason, Reason::Name);
+    assert_eq!(name_err.path, "secrets[0].name");
+    assert_eq!(&bad_name[name_err.span.unwrap()], "\"bad-name\"");
+
+    let outside = "hosts = [\"a.test\"]\n[[secrets]]\nname = \"T\"\nhosts = [\"b.test\"]\n";
+    let outside_err = parse_detailed(outside).unwrap_err();
+    assert_eq!(outside_err.reason, Reason::OutsideHosts);
+    assert_eq!(outside_err.path, "secrets[0].hosts[0]");
+    assert_eq!(&outside[outside_err.span.unwrap()], "\"b.test\"");
+}

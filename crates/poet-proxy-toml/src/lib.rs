@@ -84,17 +84,17 @@ impl From<poet_proxy::Error> for Error {
 /// The section as it is written. Every key is optional, and an unknown key is refused.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Section {
+pub(crate) struct Section {
     #[serde(default)]
-    hosts: Vec<String>,
+    pub(crate) hosts: Vec<String>,
     #[serde(default)]
-    secrets: Vec<SecretEntry>,
+    pub(crate) secrets: Vec<SecretEntry>,
 }
 
 /// A secret, and the hosts it may be sent to, as it is written. Its value is not in the policy.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SecretEntry {
+pub(crate) struct SecretEntry {
     name: String,
     hosts: Vec<String>,
 }
@@ -103,7 +103,7 @@ impl Section {
     /// The checked section. The host entries are checked first, in order, then each secret's hosts,
     /// then what [`NetworkSection::new`] checks: the secrets' names, and that each is bound to names
     /// of `hosts`.
-    fn check(self) -> Result<NetworkSection, Error> {
+    pub(crate) fn check(self) -> Result<NetworkSection, Error> {
         let hosts = self
             .hosts
             .iter()
@@ -156,25 +156,6 @@ pub fn parse(text: &str) -> Result<NetworkSection, Error> {
     let section: Section =
         toml::from_str(text).map_err(|error| Error::Syntax(error.to_string()))?;
     section.check()
-}
-
-/// A command result with no request paths, headers or secret values.
-pub fn report(exit: u8, decisions: &[poet_proxy::Decision]) -> serde_json::Value {
-    let rows: Vec<_> = decisions
-        .iter()
-        .map(|d| {
-            serde_json::json!({
-                "host": d.host, "port": d.port, "allowed": d.allowed,
-                "allowed_by": d.allowed_by, "address": d.address, "substitutions": d.substitutions
-            })
-        })
-        .collect();
-    serde_json::json!({"exit":exit, "decisions":rows})
-}
-
-/// A command failure result with no secret values.
-pub fn report_error(exit: u8, error: &str) -> serde_json::Value {
-    serde_json::json!({"exit": exit, "error": error, "decisions": []})
 }
 
 /// The JSON Schema (draft 2020-12) of the network section, as a file of its own. A caller whose

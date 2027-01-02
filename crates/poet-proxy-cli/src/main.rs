@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::process::{Command, ExitCode, Stdio};
 
-use poet_proxy::{placeholder, HostRule, Rules, Secret};
+use poet_proxy::{placeholder, Decision, HostRule, Rules, Secret};
 use poet_proxy_relay::Relays;
 
 const PREFIX: &str = "POET_PROXY_PLACEHOLDER_";
@@ -24,10 +24,23 @@ port. With --json child stdout is redirected to stderr and stdout holds one
 result. Exit codes: child status, 2 for usage or policy, 1 for relay or
 launch failure.";
 
-type Failure = (u8, &'static str);
-const USAGE: Failure = (2, "invalid arguments, see poet-proxy --help");
-const POLICY: Failure = (2, "invalid policy or missing secret");
-const RELAY: Failure = (1, "cannot start proxy");
+struct Failure {
+    code: u8,
+    message: String,
+}
+
+impl Failure {
+    fn new(code: u8, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    fn usage() -> Self {
+        Self::new(2, "invalid arguments, see poet-proxy --help")
+    }
+}
 
 enum Action<'a> {
     Help,
@@ -74,13 +87,32 @@ fn main() -> ExitCode {
     }
 }
 
-fn report_failure(json: bool, (code, message): Failure) -> ExitCode {
+/// Format a command result as JSON without request paths, headers, or secret values.
+fn report(exit: u8, decisions: &[Decision]) -> serde_json::Value {
+    let rows: Vec<_> = decisions
+        .iter()
+        .map(|d| {
+            serde_json::json!({
+                "host": d.host, "port": d.port, "allowed": d.allowed,
+                "allowed_by": d.allowed_by, "address": d.address, "substitutions": d.substitutions
+            })
+        })
+        .collect();
+    serde_json::json!({"exit": exit, "decisions": rows})
+}
+
+/// Format a command failure as JSON without secret values.
+fn report_error(exit: u8, error: &str) -> serde_json::Value {
+    serde_json::json!({"exit": exit, "error": error, "decisions": []})
+}
+
+fn report_failure(json: bool, failure: Failure) -> ExitCode {
     if json {
-        println!("{}", poet_proxy_toml::report_error(code, message));
+        println!("{}", report_error(failure.code, &failure.message));
     } else {
-        eprintln!("poet-proxy: {message}");
+        eprintln!("poet-proxy: {}", failure.message);
     }
-    code.into()
+    failure.code.into()
 }
 
 fn parse_args(args: &[OsString]) -> Result<Action<'_>, (bool, Failure)> {
@@ -90,7 +122,7 @@ fn parse_args(args: &[OsString]) -> Result<Action<'_>, (bool, Failure)> {
         [cmd] if cmd == "schema" => Ok(Action::Schema),
         [cmd, sub] if cmd == "help" && sub == "run" => Ok(Action::Help),
         [cmd, rest @ ..] if cmd == "run" => parse_run(rest),
-        _ => Err((false, USAGE)),
+        _ => Err((false, Failure::usage())),
     }
 }
 
@@ -145,10 +177,10 @@ fn parse_run(rest: &[OsString]) -> Result<Action<'_>, (bool, Failure)> {
         i += 1;
     }
     if invalid || policy.is_some() == !allow.is_empty() {
-        return Err((json, USAGE));
+        return Err((json, Failure::usage()));
     }
     let Some((program, argv)) = command else {
-        return Err((json, USAGE));
+        return Err((json, Failure::usage()));
     };
     Ok(Action::Run(RunOptions {
         policy,
@@ -164,33 +196,45 @@ fn run(options: RunOptions<'_>) -> Result<u8, Failure> {
     let mut child = Command::new(options.program);
     child.args(options.argv);
     let rules = if let Some(path) = options.policy {
-        let text = fs::read_to_string(path).map_err(|_| POLICY)?;
-        let section = poet_proxy_toml::parse(&text).map_err(|_| POLICY)?;
+        let text =
+            fs::read_to_string(path).map_err(|_| Failure::new(2, "cannot read policy file"))?;
+        let section = poet_proxy_toml::parse_detailed(&text)
+            .map_err(|error| Failure::new(2, format!("invalid policy ({error})")))?;
         let mut secrets = Vec::new();
         for binding in section.bindings() {
             let name = &binding.name;
-            let value = env::var(name).map_err(|_| POLICY)?;
+            let value = env::var(name).map_err(|_| {
+                Failure::new(2, format!("missing secret environment variable {name}"))
+            })?;
             if value.contains(['\r', '\n']) {
-                return Err(POLICY);
+                return Err(Failure::new(2, format!("secret {name} contains a newline")));
             }
-            secrets.push(Secret::new(name, value).map_err(|_| POLICY)?);
+            secrets.push(
+                Secret::new(name, value)
+                    .map_err(|_| Failure::new(2, format!("secret {name} is empty")))?,
+            );
             child.env(name, placeholder(PREFIX, name));
         }
-        section.into_rules(secrets).map_err(|_| POLICY)?
+        section
+            .into_rules(secrets)
+            .map_err(|_| Failure::new(2, "cannot build policy rules"))?
     } else {
         let hosts = options
             .allow
             .into_iter()
             .map(|value| {
-                let text = value.to_str().ok_or(POLICY)?;
-                HostRule::new(text).map_err(|_| POLICY)
+                let text = value
+                    .to_str()
+                    .ok_or_else(|| Failure::new(2, "invalid --allow host rule"))?;
+                HostRule::new(text).map_err(|_| Failure::new(2, "invalid --allow host rule"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        Rules::new(hosts, vec![], vec![]).map_err(|_| POLICY)?
+        Rules::new(hosts, vec![], vec![])
+            .map_err(|_| Failure::new(2, "cannot build policy rules"))?
     };
     let relay = Relays::new(env::temp_dir(), PREFIX)
         .loopback(&rules, options.port)
-        .map_err(|_| RELAY)?;
+        .map_err(|_| Failure::new(1, "cannot start proxy"))?;
     for key in [
         "http_proxy",
         "HTTP_PROXY",
@@ -204,8 +248,9 @@ fn run(options: RunOptions<'_>) -> Result<u8, Failure> {
     child.env("no_proxy", "").env("NO_PROXY", "");
     let mut anchor = None;
     if let Some(pem) = relay.trust_anchor() {
-        let file = tempfile::NamedTempFile::new().map_err(|_| RELAY)?;
-        fs::write(file.path(), pem).map_err(|_| RELAY)?;
+        let file = tempfile::NamedTempFile::new()
+            .map_err(|_| Failure::new(1, "cannot write proxy CA file"))?;
+        fs::write(file.path(), pem).map_err(|_| Failure::new(1, "cannot write proxy CA file"))?;
         for key in [
             "POET_PROXY_CA",
             "NODE_EXTRA_CA_CERTS",
@@ -220,12 +265,14 @@ fn run(options: RunOptions<'_>) -> Result<u8, Failure> {
     if options.json {
         child.stdout(Stdio::from(std::io::stderr()));
     }
-    let status = child.status().map_err(|_| (1, "cannot run program"))?;
+    let status = child
+        .status()
+        .map_err(|_| Failure::new(1, "cannot run program"))?;
     drop(anchor);
     let exit = status.code().unwrap_or(1) as u8;
     let decisions = relay.close();
     if options.json {
-        println!("{}", poet_proxy_toml::report(exit, &decisions));
+        println!("{}", report(exit, &decisions));
     } else {
         for d in decisions {
             let action = if d.allowed { "allow" } else { "deny" };

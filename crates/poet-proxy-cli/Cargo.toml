@@ -13,10 +13,8 @@ name = "poet-proxy"
 path = "src/main.rs"
 
 [dependencies]
-poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
-poet-proxy-relay = { version = "0.2.0", path = "../poet-proxy-relay" }
-poet-proxy-toml = { version = "0.2.0", path = "../poet-proxy-toml" }
-tempfile = "3"
-
-[dev-dependencies]
+poet-proxy = { version = "0.3.0", path = "../poet-proxy" }
+poet-proxy-relay = { version = "0.3.0", path = "../poet-proxy-relay" }
+poet-proxy-toml = { version = "0.3.0", path = "../poet-proxy-toml" }
 serde_json = "1"
+tempfile.workspace = true

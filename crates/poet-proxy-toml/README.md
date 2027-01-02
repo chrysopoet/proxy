@@ -18,7 +18,7 @@ Both keys may be left out; the section then allows nothing. `schema()` gives eve
 
 ## Interface
 
-For editing use `parse_detailed` (standalone) or `take` (embedded). Both give typed reasons and field paths without input values. The former uses `toml_edit` for byte ranges when available. The latter preserves all keys on failure so a caller can repair and retry.
+For editing use `parse_detailed` (standalone) or `take` (embedded). Both give typed reasons and field paths without input values. The former includes byte ranges in the source text when available. The latter preserves all keys on failure so a caller can repair and retry.
 
 | Item | Is |
 |---|---|

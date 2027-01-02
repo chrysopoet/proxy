@@ -60,7 +60,7 @@ check = "test crates/poet-proxy-consumer/tests/section.rs::a_product_passes_the_
 
 [[claim]]
 id = "c12"
-text = "Only poet-proxy-toml takes toml, serde and serde_json; the core still depends on nothing"
+text = "Only poet-proxy-toml takes toml and serde (and only poet-proxy-toml and poet-proxy-cli take serde_json); the core still depends on nothing"
 check = "test crates/poet-proxy-consumer/tests/architecture.rs::only_the_toml_format_takes_the_toml_and_serde_crates"
 
 [[claim]]
@@ -89,4 +89,4 @@ check = "test crates/poet-proxy/src/section.rs::names_are_checked_before_hosts"
 
 - Section ordering, host/secret validation rules, `take`/`split` preservation, and syntax diagnostics are tested in `crates/poet-proxy-toml/tests/section.rs` and `crates/poet-proxy/src/section.rs`.
 - Property and deterministic mutation fuzz tests (4,096 schema-vs-parser and `take`-vs-`parse` cases, 20,000 mutated inputs) run in `crates/poet-proxy-toml/tests/properties.rs`.
-- Consumer table handoff and crate-dependency isolation (`toml`/`serde`/`serde_json` restricted to `poet-proxy-toml`) are verified in `crates/poet-proxy-consumer/tests/`.
+- Consumer table handoff and crate-dependency isolation (`toml`/`serde` restricted to `poet-proxy-toml`, `serde_json` to `poet-proxy-toml` and `poet-proxy-cli`) are verified in `crates/poet-proxy-consumer/tests/`.

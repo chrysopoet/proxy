@@ -37,7 +37,7 @@ As a Rust library, add `poet-proxy` to `Cargo.toml`:
 
 ```toml
 [dependencies]
-poet-proxy = { git = "https://github.com/chrysopoet/proxy", tag = "v0.2.0" }
+poet-proxy = { git = "https://github.com/chrysopoet/proxy", tag = "v0.3.0" }
 ```
 
 ### Use

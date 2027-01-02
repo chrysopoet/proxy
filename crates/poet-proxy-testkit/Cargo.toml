@@ -15,7 +15,7 @@ path = "../../measurements/comparison/relay.rs"
 [dev-dependencies]
 poet-proxy = { path = "../poet-proxy" }
 poet-proxy-relay = { path = "../poet-proxy-relay", features = ["test-stand-ins"] }
-tempfile = "3"
+tempfile.workspace = true
 base64 = "0.23"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
