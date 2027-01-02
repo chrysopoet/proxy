@@ -106,13 +106,18 @@ fn only_the_relay_takes_the_tls_crates() {
 fn only_the_toml_format_takes_the_toml_and_serde_crates() {
     for (name, manifest) in manifests() {
         let dependencies = normal_dependencies(&manifest);
-        for format in ["toml", "serde", "serde_json"] {
+        for format in ["toml", "serde"] {
             assert_eq!(
                 dependencies.contains(format),
                 name == "poet-proxy-toml",
                 "{name} {format}"
             );
         }
+        assert_eq!(
+            dependencies.contains("serde_json"),
+            matches!(name.as_str(), "poet-proxy-toml" | "poet-proxy-cli"),
+            "{name} serde_json"
+        );
     }
 }
 

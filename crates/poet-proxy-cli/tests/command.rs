@@ -269,3 +269,93 @@ fn json_flag_detection_is_option_aware_and_valid_json() {
         assert_eq!(report["decisions"], serde_json::json!([]));
     }
 }
+
+#[test]
+fn cli_errors_are_distinct_and_never_leak_secret_values() {
+    let missing_file = cli()
+        .args([
+            "run",
+            "--json",
+            "--policy",
+            "/nonexistent/poet-proxy-policy.toml",
+            "--",
+            "echo",
+            "hi",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(missing_file.status.code(), Some(2));
+    let report: serde_json::Value = serde_json::from_slice(&missing_file.stdout).unwrap();
+    assert_eq!(report["error"], "cannot read policy file");
+
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(
+        file.path(),
+        r#"hosts = ["allowed.invalid"]
+[[secrets]]
+name = "DEMO_TOKEN"
+hosts = ["allowed.invalid"]
+"#,
+    )
+    .unwrap();
+
+    let missing_secret = cli()
+        .args(["run", "--json", "--policy"])
+        .arg(file.path())
+        .env_remove("DEMO_TOKEN")
+        .args(["--", "echo", "hi"])
+        .output()
+        .unwrap();
+    assert_eq!(missing_secret.status.code(), Some(2));
+    let report: serde_json::Value = serde_json::from_slice(&missing_secret.stdout).unwrap();
+    assert!(
+        report["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("DEMO_TOKEN") && s.contains("missing")),
+        "{report}"
+    );
+
+    let empty_secret = cli()
+        .args(["run", "--json", "--policy"])
+        .arg(file.path())
+        .env("DEMO_TOKEN", "")
+        .args(["--", "echo", "hi"])
+        .output()
+        .unwrap();
+    assert_eq!(empty_secret.status.code(), Some(2));
+    let report: serde_json::Value = serde_json::from_slice(&empty_secret.stdout).unwrap();
+    assert!(
+        report["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("DEMO_TOKEN") && s.contains("empty")),
+        "{report}"
+    );
+
+    let newline_secret = cli()
+        .args(["run", "--json", "--policy"])
+        .arg(file.path())
+        .env("DEMO_TOKEN", "top-secret-value\nsecond-line")
+        .args(["--", "echo", "hi"])
+        .output()
+        .unwrap();
+    assert_eq!(newline_secret.status.code(), Some(2));
+    let stdout = String::from_utf8_lossy(&newline_secret.stdout);
+    let stderr = String::from_utf8_lossy(&newline_secret.stderr);
+    assert!(!stdout.contains("top-secret-value") && !stderr.contains("top-secret-value"));
+    assert!(!stdout.contains("second-line") && !stderr.contains("second-line"));
+    let report: serde_json::Value = serde_json::from_slice(&newline_secret.stdout).unwrap();
+    assert!(
+        report["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("DEMO_TOKEN") && s.contains("newline")),
+        "{report}"
+    );
+
+    let bad_allow = cli()
+        .args(["run", "--json", "--allow", "not a host", "--", "echo", "hi"])
+        .output()
+        .unwrap();
+    assert_eq!(bad_allow.status.code(), Some(2));
+    let report: serde_json::Value = serde_json::from_slice(&bad_allow.stdout).unwrap();
+    assert_eq!(report["error"], "invalid --allow host rule");
+}

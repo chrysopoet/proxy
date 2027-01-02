@@ -9,13 +9,12 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-poet-proxy = { version = "0.2.0", path = "../poet-proxy" }
+poet-proxy = { version = "0.3.0", path = "../poet-proxy" }
 serde = { version = "1", features = ["derive"] }
 # The major version is part of the interface: `take` reads the caller's `toml::Table`, so a caller
 # uses this major too.
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 serde_json = "1"
-toml_edit = { version = "0.22", default-features = false, features = ["parse"] }
 
 [dev-dependencies]
 toml = { version = "0.8", default-features = false, features = ["parse", "display"] }

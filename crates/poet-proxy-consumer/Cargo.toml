@@ -15,4 +15,4 @@ poet-proxy = { path = "../poet-proxy" }
 poet-proxy-relay = { path = "../poet-proxy-relay" }
 poet-proxy-toml = { path = "../poet-proxy-toml" }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
-tempfile = "3"
+tempfile.workspace = true

@@ -1,5 +1,6 @@
-use super::{parse, Error};
+use super::{Error, SecretEntry, Section};
 use poet_proxy::{is_public, Decision, Host, Rules, PLAIN_PORT, TUNNEL_PORT};
+use serde::Deserialize;
 
 /// Source of a matching entry in the proposed host list.
 #[derive(Debug, PartialEq, Eq)]
@@ -34,10 +35,29 @@ impl Effect {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpannedSection {
+    #[serde(default)]
+    hosts: Vec<toml::Spanned<String>>,
+    #[serde(default)]
+    secrets: Vec<SecretEntry>,
+}
+
 /// Replay observed destinations without opening sockets or resolving credentials.
 pub fn preview(text: &str, trace: &[Decision]) -> Result<Vec<Effect>, Error> {
-    let section = parse(text)?;
-    let doc = toml_edit::ImDocument::parse(text).map_err(|e| Error::Syntax(e.to_string()))?;
+    let spanned: SpannedSection =
+        toml::from_str(text).map_err(|error| Error::Syntax(error.to_string()))?;
+    let host_starts: Vec<usize> = spanned.hosts.iter().map(|h| h.span().start).collect();
+    let section = Section {
+        hosts: spanned
+            .hosts
+            .into_iter()
+            .map(toml::Spanned::into_inner)
+            .collect(),
+        secrets: spanned.secrets,
+    }
+    .check()?;
     let hosts = section.hosts();
     let rules = Rules::new(hosts.to_vec(), vec![], vec![]).map_err(Error::Rule)?;
     let mut effects = Vec::new();
@@ -50,11 +70,12 @@ pub fn preview(text: &str, trace: &[Decision]) -> Result<Vec<Effect>, Error> {
             if !entry.matches(&host) {
                 continue;
             }
-            let span = doc["hosts"][i]
-                .span()
-                .ok_or_else(|| Error::Syntax("missing host position".into()))?;
             let found = Match {
-                line: text[..span.start].bytes().filter(|b| *b == b'\n').count() + 1,
+                line: text[..host_starts[i]]
+                    .bytes()
+                    .filter(|b| *b == b'\n')
+                    .count()
+                    + 1,
                 rule: entry.text(),
             };
             if winner.is_none() && effective.as_ref() == Some(&found.rule) {

@@ -10,9 +10,12 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/chrysopoet/proxy"
 publish = true
+
+[workspace.dependencies]
+tempfile = "3"
